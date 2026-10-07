@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import "./workspace.css";
 import { Providers } from "./providers";
 import { WebVitals } from "@/components/WebVitals";
 import { getInitialData } from "@/lib/fpl-server";

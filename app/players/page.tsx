@@ -107,15 +107,16 @@ export default function PlayersPage() {
   const activeCount = useMemo(() => players.filter(p => p.minutes > 0).length, [players]);
 
   return (
-    <main className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6">
+    <main className="workspace-page">
         {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Players</h1>
+        <div className="page-heading"><div>
+          <span className="eyebrow">THE SCOUTING ROOM</span>
+          <h1>Find your next difference-maker.</h1>
           <p className="text-sm text-[var(--text-tertiary)] mt-1">
             {activeCount} active players • {filteredPlayers.length} matching
           </p>
           <LiveRegion message={`${filteredPlayers.length} players matching current filters`} />
-        </div>
+        </div></div>
 
         {error ? <ErrorState message={error} retry={refresh} /> : (
           <>

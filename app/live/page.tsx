@@ -120,7 +120,7 @@ export default function LivePage() {
   const hasLiveMatches = liveData?.fixtures.some(f => f.started && !f.finished && !f.finished_provisional);
 
   return (
-    <main className="max-w-[900px] mx-auto px-4 sm:px-6 py-6">
+    <main className="workspace-page">
       {isLoading ? (
         <PageSkeleton />
       ) : isError ? (
@@ -128,9 +128,10 @@ export default function LivePage() {
       ) : (
         <>
           {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <div className="page-heading">
             <div>
-              <h1 className="text-lg font-bold text-[var(--text-primary)] tracking-tight">Live Matches</h1>
+              <span className="eyebrow">MATCHDAY, IN FOCUS</span>
+              <h1>Follow the points.</h1>
               <p className="text-[12px] text-[var(--text-muted)] font-mono mt-0.5">
                 Gameweek {gw}
                 {lastRefresh && ` · Updated ${lastRefresh.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`}

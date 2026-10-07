@@ -29,7 +29,7 @@ export const ErrorState = memo(function ErrorState({ title = "Something went wro
   );
 });
 
-export const EmptyState = memo(function EmptyState({ icon, title, message }: { icon: string; title: string; message: string }) {
+export const EmptyState = memo(function EmptyState({ icon, title, message }: { icon?: string; title: string; message: string }) {
   return (
     <div className="card">
       <div className="text-center py-16">

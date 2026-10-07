@@ -13,24 +13,24 @@ test.describe('Smoke Tests', () => {
     await page.goto('/');
 
     // Click Players link
-    await page.click('nav >> text=Players');
+    await page.getByRole('navigation', { name: 'Main navigation', exact: true }).getByRole('link', { name: 'Players' }).click();
     await page.waitForURL('**/players');
     await expect(page.locator('h1, h2, h3').first()).toBeVisible();
 
     // Click Fixtures link
-    await page.click('nav >> text=Fixtures');
+    await page.getByRole('navigation', { name: 'Main navigation', exact: true }).getByRole('link', { name: 'Fixtures' }).click();
     await page.waitForURL('**/fixtures');
 
     // Click Live link
-    await page.click('nav >> text=Live');
+    await page.getByRole('navigation', { name: 'Main navigation', exact: true }).getByRole('link', { name: 'Live' }).click();
     await page.waitForURL('**/live');
 
     // Click Optimizer link
-    await page.click('nav >> text=Optimizer');
+    await page.getByRole('navigation', { name: 'Main navigation', exact: true }).getByRole('link', { name: 'Optimizer' }).click();
     await page.waitForURL('**/optimizer');
 
     // Click Dashboard (home)
-    await page.click('nav >> text=Dashboard');
+    await page.getByRole('navigation', { name: 'Main navigation', exact: true }).getByRole('link', { name: 'Dashboard' }).click();
     await page.waitForURL('/');
   });
 
@@ -77,18 +77,18 @@ test.describe('Player Detail Page', () => {
 test.describe('Optimizer Page', () => {
   test('optimizer loads with mode tabs', async ({ page }) => {
     await page.goto('/optimizer');
-    // Should show the three mode buttons
-    await expect(page.locator('text=Transfer Advisor').first()).toBeVisible();
-    await expect(page.locator('text=Squad Builder').first()).toBeVisible();
-    await expect(page.locator('text=Chip Advisor').first()).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'My starting XI' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Transfers', exact: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Squad builder' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Chip strategy' })).toBeVisible();
   });
 
   test('optimizer modes switch on click', async ({ page }) => {
     await page.goto('/optimizer');
-    // Click on Chip Advisor tab
-    await page.locator('button:has-text("Chip Advisor")').click();
-    // Should show chip-related content
-    await expect(page.locator('text=Your FPL Team').first()).toBeVisible();
+    await page.getByRole('tab', { name: 'Chip strategy' }).click();
+    await expect(page.getByRole('tabpanel', { name: 'Chip strategy' })).toBeVisible();
+    await page.getByRole('tab', { name: 'Chip strategy' }).press('Home');
+    await expect(page.getByRole('tab', { name: 'My starting XI' })).toHaveAttribute('aria-selected', 'true');
   });
 });
 

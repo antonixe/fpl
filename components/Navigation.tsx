@@ -1,211 +1,65 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState, useEffect, useRef, useCallback } from "react";
-import { useFPL } from "@/lib/use-fpl-data";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { useFPL } from '@/lib/use-fpl-data';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { Icon, type IconName } from '@/components/Icon';
 
-const NAV_ITEMS = [
-  { href: "/", label: "Dashboard" },
-  { href: "/players", label: "Players" },
-  { href: "/fixtures", label: "Fixtures" },
-  { href: "/live", label: "Live" },
-  { href: "/optimizer", label: "Optimizer" },
+const items: { href: string; label: string; icon: IconName }[] = [
+  { href: '/', label: 'Dashboard', icon: 'grid' },
+  { href: '/optimizer', label: 'Optimizer', icon: 'sliders' },
+  { href: '/players', label: 'Players', icon: 'squad' },
+  { href: '/fixtures', label: 'Fixtures', icon: 'calendar' },
+  { href: '/live', label: 'Live', icon: 'live' },
 ];
 
 export default function Navigation() {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const { lastUpdated, loading, error } = useFPL();
-  const mobileMenuRef = useRef<HTMLDivElement>(null);
-  const hamburgerRef = useRef<HTMLButtonElement>(null);
-
-  // Close mobile menu on route change
+  const { loading, error, lastUpdated } = useFPL();
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  useEffect(() => { setOpen(false); }, [pathname]);
   useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
-
-  // Prevent scroll when mobile menu is open
-  useEffect(() => {
-    document.body.style.overflow = mobileOpen ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
-  }, [mobileOpen]);
-
-  // Focus trap for mobile menu
-  const handleMobileKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      setMobileOpen(false);
-      hamburgerRef.current?.focus();
-      return;
-    }
-    if (e.key !== 'Tab') return;
-
-    const menu = mobileMenuRef.current;
-    if (!menu) return;
-    const focusable = menu.querySelectorAll<HTMLElement>('a, button, [tabindex]:not([tabindex="-1"])');
-    if (focusable.length === 0) return;
-
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  }, []);
-
-  // Focus first menu item when opening
-  useEffect(() => {
-    if (mobileOpen) {
-      // Small delay to let the DOM render
-      requestAnimationFrame(() => {
-        const menu = mobileMenuRef.current;
-        if (menu) {
-          const first = menu.querySelector<HTMLElement>('a, button');
-          first?.focus();
-        }
-      });
-    }
-  }, [mobileOpen]);
-
-  return (
-    <>
-      {/* Skip to content */}
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-0 focus:left-0 focus:z-[100] focus:bg-[var(--accent)] focus:text-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold"
-      >
-        Skip to main content
-      </a>
-
-      <header className="bg-[var(--nav-bg)] text-white sticky top-0 z-50">
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
-          <div className="flex items-center justify-between h-12">
-            {/* Logo */}
-            <Link href="/" className="flex items-center gap-2">
-              <span className="font-mono font-bold text-sm tracking-tight">
-                FPL<span className="text-[var(--accent)]">GRID</span>
-              </span>
-            </Link>
-
-            {/* Desktop Nav */}
-            <nav className="hidden sm:flex items-center gap-1" aria-label="Main navigation">
-              {NAV_ITEMS.map((item) => {
-                const isActive = pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={isActive ? "page" : undefined}
-                    className={`px-3 py-1.5 text-[13px] font-medium transition-colors ${
-                      isActive
-                        ? "text-white bg-white/10"
-                        : "text-white/60 hover:text-white"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-
-            {/* Status + Mobile Toggle */}
-            <div className="flex items-center gap-3">
-              {/* Live Status */}
-              <div className="hidden sm:flex items-center gap-2 text-xs">
-                {error ? (
-                  <>
-                    <span className="status-dot" style={{ background: "var(--danger)" }} />
-                    <span className="text-white/60 font-mono">ERR</span>
-                  </>
-                ) : loading ? (
-                  <>
-                    <span className="status-dot" style={{ background: "var(--warning)", animation: "pulse 1s infinite" }} />
-                    <span className="text-white/60 font-mono">SYNC</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="status-dot status-live" />
-                    <span className="text-white/60 font-mono">LIVE</span>
-                  </>
-                )}
-              </div>
-
-              {/* Theme Toggle */}
-              <ThemeToggle />
-
-              {/* Hamburger */}
-              <button
-                ref={hamburgerRef}
-                onClick={() => setMobileOpen(!mobileOpen)}
-                className="sm:hidden p-1.5 text-white/80 hover:text-white"
-                aria-label="Toggle menu"
-                aria-expanded={mobileOpen}
-              >
-                {mobileOpen ? (
-                  <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                    <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                  </svg>
-                ) : (
-                  <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                    <path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                  </svg>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* Mobile Menu Overlay */}
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-40 sm:hidden"
-          onKeyDown={handleMobileKeyDown}
-          ref={mobileMenuRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Navigation menu"
-        >
-          <div
-            className="absolute inset-0 bg-black/50"
-            onClick={() => { setMobileOpen(false); hamburgerRef.current?.focus(); }}
-            role="button"
-            tabIndex={-1}
-            aria-label="Close menu"
-          />
-          <div className="absolute top-12 left-0 right-0 bg-[var(--nav-bg)] border-t border-white/10">
-            <nav className="flex flex-col" aria-label="Mobile navigation">
-              {NAV_ITEMS.map((item) => {
-                const isActive = pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={isActive ? "page" : undefined}
-                    className={`px-6 py-3.5 text-sm font-medium border-b border-white/5 transition-colors ${
-                      isActive
-                        ? "text-white bg-white/10 border-l-2 border-l-[var(--accent)]"
-                        : "text-white/60 hover:text-white hover:bg-white/5"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-            {lastUpdated && (
-              <div className="px-6 py-3 text-xs font-mono text-white/30">
-                Last sync: {lastUpdated.toLocaleTimeString()}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </>
-  );
+    document.body.style.overflow = open ? 'hidden' : '';
+    if (open) dialog.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    return () => { document.body.style.overflow = ''; };
+  }, [open]);
+  const links = () => items.map(item => (
+    <Link key={item.href} href={item.href} onClick={() => setOpen(false)} aria-current={(item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)) ? 'page' : undefined} className="rail-link">
+      <Icon name={item.icon} />{item.label}<Icon name="chevron" size={14} className="rail-chevron" />
+    </Link>
+  ));
+  const brand = <Link href="/" className="brand"><span className="brand-mark"><Icon name="grid" size={21} /></span><span>FPL<span className="brand-tail">GRID</span></span></Link>;
+  const close = () => { setOpen(false); trigger.current?.focus(); };
+  return <>
+    <a className="skip-link" href="#main-content">Skip to main content</a>
+    <aside className="app-rail">
+      {brand}
+      <p className="rail-caption">YOUR FPL WORKSPACE</p>
+      <nav aria-label="Main navigation">{links()}</nav>
+      <div className="rail-note"><span className="tiny-label">A little more clarity.</span><p>Better decisions,<br />one gameweek at a time.</p><div className="rail-pitch" aria-hidden="true"><span /></div></div>
+      <div className="rail-bottom">
+        <div className="rail-status"><span className={`status-dot ${error ? 'bg-[var(--danger)]' : 'bg-[var(--success)]'}`} /><span>{error ? 'ERR' : loading ? 'SYNC' : 'LIVE'}</span><span className="ml-auto">FPL data</span></div>
+        {lastUpdated && <p className="rail-sync">Synced {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>}
+        <div className="rail-preferences"><span>Appearance</span><ThemeToggle /></div>
+      </div>
+    </aside>
+    <header className="mobile-header">{brand}<button ref={trigger} className="icon-button" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name={open ? 'close' : 'menu'} /></button></header>
+    {open && <div ref={dialog} role="dialog" aria-modal="true" aria-label="Navigation menu" className="mobile-drawer" onKeyDown={event => {
+      if (event.key === 'Escape') close();
+      if (event.key === 'Tab') {
+        const focusable = dialog.current?.querySelectorAll<HTMLElement>('a, button');
+        if (!focusable?.length) return;
+        const first = focusable[0], last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    }}>
+      <div className="mobile-drawer-heading"><span className="tiny-label">YOUR WORKSPACE</span><button className="icon-button" aria-label="Close menu" onClick={close}><Icon name="close" /></button></div>
+      <nav aria-label="Mobile navigation">{links()}</nav><div className="rail-preferences"><span>Appearance</span><ThemeToggle /></div>
+    </div>}
+  </>;
 }

@@ -73,7 +73,7 @@ export function ThemeToggle() {
   return (
     <button
       onClick={cycle}
-      className="p-1.5 text-white/60 hover:text-white transition-colors text-sm"
+      className="icon-button theme-button"
       aria-label={label}
       title={label}
     >

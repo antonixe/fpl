@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { FPLEntry, FPLPick } from "@/types/fpl";
 
 const TEAM_ID_KEY = 'fpl_team_id';
+const PERSONAL_TEAM_ID = '7234731';
 
 function getSavedTeamId(): string {
   try {
     if (typeof window === 'undefined') return '';
-    return localStorage.getItem(TEAM_ID_KEY) || '';
+    return localStorage.getItem(TEAM_ID_KEY) || PERSONAL_TEAM_ID;
   } catch {
     return '';
   }
@@ -35,6 +36,7 @@ export interface TeamData {
  * Used by Transfer Advisor and Chip Advisor.
  */
 export function useTeamData() {
+  const autoLoaded = useRef(false);
   const [teamIdInput, setTeamIdInput] = useState('');
   const [teamId, setTeamId] = useState<number | null>(null);
   const [entryLoading, setEntryLoading] = useState(false);
@@ -45,10 +47,10 @@ export function useTeamData() {
   const [chipsPlayed, setChipsPlayed] = useState<{ name: string; event: number }[]>([]);
   const [freeTransfers, setFreeTransfers] = useState(1);
 
-  // Load saved team ID on mount
+  // Load the personal team by default; users can still replace it in the input.
   useEffect(() => {
     const saved = getSavedTeamId();
-    if (saved) setTeamIdInput(saved);
+    setTeamIdInput(saved);
   }, []);
 
   const fetchTeamData = useCallback(async () => {
@@ -73,7 +75,7 @@ export function useTeamData() {
       const data = await res.json();
       setEntry(data.entry);
       setPicks(data.picks?.picks || []);
-      setBank(data.picks?.entry_history?.bank || data.entry?.last_deadline_bank || 0);
+      setBank(data.picks?.entry_history?.bank ?? data.entry?.last_deadline_bank ?? 0);
       setChipsPlayed(data.chips || []);
 
       const seasonHistory = data.season_history;
@@ -101,6 +103,13 @@ export function useTeamData() {
       setEntryLoading(false);
     }
   }, [teamIdInput]);
+
+  useEffect(() => {
+    if (teamIdInput && !autoLoaded.current) {
+      autoLoaded.current = true;
+      void fetchTeamData();
+    }
+  }, [teamIdInput, entry, entryLoading, fetchTeamData]);
 
   return {
     teamIdInput, setTeamIdInput,

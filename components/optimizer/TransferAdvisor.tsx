@@ -1,293 +1,40 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import Link from "next/link";
-import { useFPL } from "@/lib/use-fpl-data";
-import {
-  getPositionLabel, getPositionClass, getTeamShort,
-  getStatusBadge, getFDRClass, getCurrentGW, formatPrice,
-  calcExpectedPoints, getUpcomingFixtures,
-} from "@/lib/fpl-utils";
-import {
-  generateTransferSuggestions, analyzeSquad,
-  type TransferContext, type SquadIssue,
-} from "@/lib/optimizer-utils";
-import { Player, FPLEntry, FPLPick, TransferSuggestion } from "@/types/fpl";
-import { EmptyState } from "@/components/ErrorState";
-import TeamIdInput from "@/components/optimizer/TeamIdInput";
-import { useState } from "react";
+import { useMemo } from 'react';
+import Link from 'next/link';
+import { useFPL } from '@/lib/use-fpl-data';
+import { generateDecisionRecommendations, type DecisionContext } from '@/lib/decision-model';
+import { getPositionLabel, getTeamShort, formatPrice } from '@/lib/fpl-utils';
+import { FPLEntry, FPLPick } from '@/types/fpl';
+import { EmptyState } from '@/components/ErrorState';
+import { Icon } from '@/components/Icon';
+import TeamIdInput from '@/components/optimizer/TeamIdInput';
 
-interface TransferAdvisorProps {
-  teamIdInput: string;
-  setTeamIdInput: (val: string) => void;
-  entryLoading: boolean;
-  entryError: string | null;
-  entry: FPLEntry | null;
-  picks: FPLPick[];
-  bank: number;
-  freeTransfers: number;
-  fetchTeamData: () => void;
+interface Props {
+  teamIdInput: string; setTeamIdInput: (val: string) => void;
+  entryLoading: boolean; entryError: string | null; entry: FPLEntry | null;
+  picks: FPLPick[]; bank: number; freeTransfers: number; fetchTeamData: () => void;
+  embedded?: boolean; context?: DecisionContext;
 }
-
-export default function TransferAdvisor({
-  teamIdInput, setTeamIdInput, entryLoading, entryError,
-  entry, picks, bank, freeTransfers, fetchTeamData,
-}: TransferAdvisorProps) {
-  const { players, teams, fixtures, gameweeks } = useFPL();
-  const currentGW = useMemo(() => getCurrentGW(gameweeks), [gameweeks]);
-
-  const [transferSuggestions, setTransferSuggestions] = useState<TransferSuggestion[]>([]);
-  const [squadIssues, setSquadIssues] = useState<SquadIssue[]>([]);
-
-  // Generate transfer suggestions when team loaded
-  useEffect(() => {
-    if (picks.length === 0 || players.length === 0) return;
-    const ctx: TransferContext = { players, teams, fixtures, gameweeks, picks, bank, freeTransfers };
-    setTransferSuggestions(generateTransferSuggestions(ctx));
-    setSquadIssues(analyzeSquad(picks, players, fixtures, teams, currentGW));
-  }, [picks, players, teams, fixtures, gameweeks, bank, freeTransfers, currentGW]);
-
-  // Owned players enriched for display
-  const ownedPlayersEnriched = useMemo(() => {
-    if (picks.length === 0 || players.length === 0) return [];
-    return picks
-      .sort((a, b) => a.position - b.position)
-      .map(pick => {
-        const player = players.find(p => p.id === pick.element);
-        if (!player) return null;
-        return {
-          pick, player,
-          teamName: getTeamShort(teams, player.team),
-          xPts: calcExpectedPoints(player, fixtures, teams, currentGW),
-          upcomingFixtures: getUpcomingFixtures(fixtures, teams, player.team, currentGW, 4),
-        };
-      })
-      .filter(Boolean) as {
-        pick: FPLPick; player: Player; teamName: string; xPts: number;
-        upcomingFixtures: { opponent: string; difficulty: number; isHome: boolean; gw: number }[];
-      }[];
-  }, [picks, players, teams, fixtures, currentGW]);
-
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-      {/* Sidebar */}
-      <div className="space-y-4 lg:order-1 order-1">
-        <TeamIdInput
-          teamIdInput={teamIdInput}
-          setTeamIdInput={setTeamIdInput}
-          entryLoading={entryLoading}
-          entryError={entryError}
-          entry={entry}
-          bank={bank}
-          onLoad={fetchTeamData}
-        />
-
-        {/* Free transfers info */}
-        {entry && picks.length > 0 && (
-          <div className="card p-4">
-            <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-2">
-              Transfer Budget
-            </div>
-            <div className="grid grid-cols-2 gap-3 text-center">
-              <div>
-                <div className="stat-value text-lg text-[var(--success)]">{freeTransfers}</div>
-                <div className="stat-label">Free Transfers</div>
-              </div>
-              <div>
-                <div className="stat-value text-lg">{formatPrice(bank)}</div>
-                <div className="stat-label">In the Bank</div>
-              </div>
-            </div>
-            <p className="text-[11px] text-[var(--text-muted)] mt-3">
-              Each extra transfer costs -4 points
-            </p>
-          </div>
-        )}
-
-        {/* Squad Issues */}
-        {squadIssues.length > 0 && (
-          <div className="card">
-            <div className="px-4 py-3 border-b border-[var(--border)]">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                Squad Alerts
-              </span>
-            </div>
-            <div className="p-3 space-y-2">
-              {squadIssues.map((issue, i) => (
-                <div key={i} className={`flex items-start gap-2 p-2 rounded text-xs ${
-                  issue.severity === 'high' ? 'bg-red-50 text-[var(--danger)]' :
-                  issue.severity === 'medium' ? 'bg-orange-50 text-orange-800' :
-                  'bg-gray-50 text-[var(--text-secondary)]'
-                }`}>
-                  <span className="text-sm flex-shrink-0">{issue.icon}</span>
-                  <span>{issue.message}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Main Content */}
-      <div className="lg:col-span-3 order-2 space-y-4">
-        {picks.length === 0 ? (
-          <EmptyState
-            icon=""
-            title="Enter your FPL Team ID"
-            message="Load your team to get personalized transfer suggestions based on form, fixtures, and expected points"
-          />
-        ) : (
-          <>
-            {/* Current Squad */}
-            <div className="card overflow-hidden">
-              <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                  Your Squad  GW{currentGW}
-                </span>
-                <span className="text-xs text-[var(--text-muted)]">
-                  Value: {formatPrice(entry?.last_deadline_value || 0)}
-                </span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Player</th>
-                      <th className="hidden sm:table-cell">Team</th>
-                      <th>Pos</th>
-                      <th className="text-right">Price</th>
-                      <th className="text-right">Pts</th>
-                      <th className="text-right hidden sm:table-cell">xPts</th>
-                      <th className="text-right hidden sm:table-cell">Form</th>
-                      <th className="hidden md:table-cell">Fixtures</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ownedPlayersEnriched.map(({ pick, player, teamName, xPts, upcomingFixtures }) => {
-                      const status = getStatusBadge(player);
-                      const isBench = pick.position > 11;
-                      return (
-                        <tr key={player.id} className={isBench ? 'opacity-60' : ''}>
-                          <td>
-                            <div className="flex items-center gap-2">
-                              {pick.is_captain && <span className="text-[10px] font-bold text-[var(--accent)]" title="Captain">C</span>}
-                              {pick.is_vice_captain && <span className="text-[10px] font-bold text-[var(--text-muted)]" title="Vice Captain">V</span>}
-                              <Link href={`/players/${player.id}`} className="font-semibold text-[var(--accent)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
-                                {player.web_name}
-                              </Link>
-                              {status && <span className={`label ${status.className}`}>{status.text}</span>}
-                              {isBench && <span className="label text-[10px]">B{pick.position - 11}</span>}
-                            </div>
-                          </td>
-                          <td className="font-mono text-xs text-[var(--text-tertiary)] hidden sm:table-cell">{teamName}</td>
-                          <td><span className={`label ${getPositionClass(player.element_type)}`}>{getPositionLabel(player.element_type)}</span></td>
-                          <td className="text-right font-mono">{formatPrice(player.now_cost)}</td>
-                          <td className="text-right font-mono font-semibold">{player.total_points}</td>
-                          <td className="text-right font-mono text-[var(--accent)] hidden sm:table-cell">{xPts.toFixed(1)}</td>
-                          <td className="text-right font-mono hidden sm:table-cell">{player.form}</td>
-                          <td className="hidden md:table-cell">
-                            <div className="flex gap-1">
-                              {upcomingFixtures.slice(0, 4).map((f, i) => (
-                                <span key={i} className={`fixture-badge ${getFDRClass(f.difficulty)}`}>{f.opponent}</span>
-                              ))}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Transfer Suggestions */}
-            {transferSuggestions.length > 0 && (
-              <div className="card overflow-hidden">
-                <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
-                    Suggested Transfers
-                  </span>
-                  <span className="text-[10px] text-[var(--text-muted)] font-mono">
-                    {freeTransfers} free transfer{freeTransfers !== 1 ? 's' : ''} available
-                  </span>
-                </div>
-                <div className="divide-y divide-[var(--border)]">
-                  {transferSuggestions.map((suggestion, i) => (
-                    <div key={i} className="p-4 hover:bg-[var(--bg-hover)] transition-colors">
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className={`label text-[10px] ${
-                          suggestion.priority === 'urgent' ? 'label-danger' :
-                          suggestion.priority === 'recommended' ? 'label-warning' :
-                          'label-accent'
-                        }`}>
-                          {suggestion.priority === 'urgent' ? '⚠ URGENT' :
-                           suggestion.priority === 'recommended' ? 'RECOMMENDED' : 'OPTIONAL'}
-                        </span>
-                        {suggestion.hitCost > 0 && (
-                          <span className="label label-danger text-[10px]">
-                            -{suggestion.hitCost} pt hit
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                        {/* OUT */}
-                        <div className="flex items-center gap-2 flex-1 min-w-0">
-                          <span className="label label-danger text-[10px]">OUT</span>
-                          <Link href={`/players/${suggestion.playerOut.id}`} className="font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] hover:underline truncate">
-                            {suggestion.playerOut.web_name}
-                          </Link>
-                          <span className={`label ${getPositionClass(suggestion.playerOut.element_type)}`}>
-                            {getPositionLabel(suggestion.playerOut.element_type)}
-                          </span>
-                          <span className="font-mono text-xs text-[var(--text-muted)]">{formatPrice(suggestion.playerOut.now_cost)}</span>
-                        </div>
-                        <span className="text-[var(--text-muted)] hidden sm:block">→</span>
-                        {/* IN */}
-                        <div className="flex items-center gap-2 flex-1 min-w-0">
-                          <span className="label label-success text-[10px]">IN</span>
-                          <Link href={`/players/${suggestion.playerIn.id}`} className="font-semibold text-[var(--accent)] hover:underline truncate">
-                            {suggestion.playerIn.web_name}
-                          </Link>
-                          <span className={`label ${getPositionClass(suggestion.playerIn.element_type)}`}>
-                            {getPositionLabel(suggestion.playerIn.element_type)}
-                          </span>
-                          <span className="font-mono text-xs text-[var(--text-muted)]">{formatPrice(suggestion.playerIn.now_cost)}</span>
-                        </div>
-                        <div className="flex items-center gap-3 flex-shrink-0">
-                          <span className="font-mono text-sm font-bold text-[var(--success)]">
-                            +{suggestion.xPtsGain.toFixed(1)} xPts
-                          </span>
-                          {suggestion.hitCost > 0 && (
-                            <span className="font-mono text-xs text-[var(--text-muted)]">
-                              net {suggestion.netGain > 0 ? '+' : ''}{suggestion.netGain.toFixed(1)}
-                            </span>
-                          )}
-                          {suggestion.costDelta !== 0 && (
-                            <span className={`font-mono text-xs ${suggestion.costDelta > 0 ? 'text-[var(--danger)]' : 'text-[var(--success)]'}`}>
-                              {suggestion.costDelta > 0 ? '+' : ''}{formatPrice(suggestion.costDelta)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <p className="text-[11px] text-[var(--text-muted)] mt-1.5">{suggestion.reason}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {picks.length > 0 && transferSuggestions.length === 0 && (
-              <div className="card p-8 text-center">
-                <div className="text-3xl mb-2">✅</div>
-                <div className="text-sm font-semibold text-[var(--text-primary)]">Squad looks solid!</div>
-                <p className="text-xs text-[var(--text-muted)] mt-1">
-                  No urgent transfers needed. Save your free transfer{freeTransfers > 1 ? 's' : ''} to roll {freeTransfers > 1 ? 'them' : 'it'} for next week (max 5).
-                </p>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </div>
-  );
+export default function TransferAdvisor(props: Props) {
+  const data = useFPL();
+  const context = useMemo(() => props.context || ({
+    ...data, picks: props.picks, bank: props.bank, freeTransfers: props.freeTransfers, entry: props.entry,
+  }), [props.context, data, props.picks, props.bank, props.freeTransfers, props.entry]);
+  const recommendations = useMemo(() => generateDecisionRecommendations(context), [context]);
+  return <div>
+    {!props.embedded && <div className="mb-6"><TeamIdInput {...props} onLoad={props.fetchTeamData} /></div>}
+    {!props.picks.length ? <EmptyState title="Load your team to find your next move" message="Your squad and bank balance help us find relevant transfer options." /> : <div className="squad-layout">
+      <section className="surface"><div className="section-heading"><div><span className="eyebrow">MAKE YOUR NEXT MOVE COUNT</span><h2>Transfer shortlist</h2></div><span className="soft-badge">{recommendations.length} options</span></div>
+        <p className="section-description">Compare each move before committing. These suggestions have not been validated as a combined transfer plan.</p>
+        {recommendations.length ? <div className="transfer-list">{recommendations.map((rec, index) => <article className="transfer-option" key={`${rec.playerOut.id}-${rec.playerIn.id}`}>
+          <div className="transfer-option-heading"><span className="eyebrow">OPTION {String(index + 1).padStart(2, '0')}</span><span className={`soft-badge ${rec.hitCost ? 'warm-badge' : ''}`}>{rec.hitCost ? `${rec.hitCost}-point hit assumed` : 'Free transfer assumed'}</span></div>
+          <div className="transfer-pair"><div><span className="transfer-direction">TRANSFER OUT</span><Link href={`/players/${rec.playerOut.id}`}>{rec.playerOut.web_name}</Link><small>{getTeamShort(context.teams, rec.playerOut.team)} · {getPositionLabel(rec.playerOut.element_type)} · {formatPrice(rec.playerOut.now_cost)}m</small></div><span className="transfer-arrow"><Icon name="arrow" /></span><div><span className="transfer-direction in">TRANSFER IN</span><Link href={`/players/${rec.playerIn.id}`}>{rec.playerIn.web_name}</Link><small>{getTeamShort(context.teams, rec.playerIn.team)} · {getPositionLabel(rec.playerIn.element_type)} · {formatPrice(rec.playerIn.now_cost)}m</small></div><div className="transfer-gain"><strong>{rec.expectedGain >= 0 ? '+' : ''}{rec.expectedGain.toFixed(1)}</strong><small>projected points</small></div></div>
+          <p className="transfer-reason">{rec.reason.replace('posterior', 'projection').replace('positive rank leverage', 'lower ownership with upside')}</p>
+          <details className="reason-details"><summary>See the comparison</summary><div className="comparison-grid"><div><span>Current player</span><strong>{rec.distributionOut.mean.toFixed(1)} xPts</strong></div><div><span>Replacement</span><strong>{rec.distributionIn.mean.toFixed(1)} xPts</strong></div><div><span>Gain after assumed hit</span><strong>{(rec.expectedGain - rec.hitCost).toFixed(1)} pts</strong></div></div><p className="subtle-copy">Player prices shown are buying prices. Selling values and remaining transfers are estimated from public data.</p></details>
+        </article>)}</div> : <div className="empty-panel"><Icon name="check" size={30} /><h3>No clear move right now.</h3><p>The current model found no qualifying transfer. Review fixtures and team news before deciding to roll.</p></div>}
+      </section>
+      <aside className="decision-aside"><section className="captain-note"><span className="eyebrow">ROOM TO MANOEUVRE</span><h2>{formatPrice(props.bank)}m in the bank</h2><p>{props.freeTransfers} estimated free transfer{props.freeTransfers !== 1 ? 's' : ''}. Check your current balance in FPL before making a move.</p></section><section className="aside-section"><h3>Look beyond one week.</h3><p className="subtle-copy">A small projected gain is rarely the whole story. Check minutes, the fixture run and how much flexibility the transfer leaves you.</p><Link href="/fixtures" className="text-link">Explore the fixtures <Icon name="arrow" size={16} /></Link></section><p className="model-note">These are experimental model estimates. The shortlist keeps your budget, position and existing club counts in mind, but several moves together need a fresh budget check.</p></aside>
+    </div>}
+  </div>;
 }

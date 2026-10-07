@@ -44,8 +44,10 @@ describe('Navigation', () => {
 
   it('renders the brand logo', () => {
     render(<Navigation />);
-    expect(screen.getByText('FPL')).toBeInTheDocument();
-    expect(screen.getByText('GRID')).toBeInTheDocument();
+    // Desktop rail and mobile header each carry a home link; CSS chooses the visible one.
+    const brands = screen.getAllByRole('link', { name: /FPL\s*GRID/ });
+    expect(brands).toHaveLength(2);
+    brands.forEach(brand => expect(brand).toHaveAttribute('href', '/'));
   });
 
   it('renders all navigation links', () => {

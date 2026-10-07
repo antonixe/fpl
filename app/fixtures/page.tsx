@@ -45,13 +45,14 @@ export default function FixturesPage() {
   );
 
   return (
-    <main className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6">
+    <main className="workspace-page">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-3">
+        <div className="page-heading">
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Fixtures</h1>
+            <span className="eyebrow">LOOK A FEW MOVES AHEAD</span>
+            <h1>Read the fixture run.</h1>
             <p className="text-sm text-[var(--text-tertiary)] mt-1">
-              Fixture Difficulty Ratings
+              Spot the kind runs. Plan around the difficult ones.
             </p>
           </div>
 
