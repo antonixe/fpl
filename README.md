@@ -1,155 +1,77 @@
-# FPLGRID
+# FPL Assistant
 
-**Data-driven Fantasy Premier League analysis.** Real-time player stats, fixture difficulty, live match tracking, and squad optimization — all in a fast, terminal-inspired UI.
+Enter your FPL ID and get a full plan for the next gameweek: transfers (planned over several weeks),
+captain, starting XI and bench order, and chip timing.
 
-![Next.js](https://img.shields.io/badge/Next.js-15.5-black?logo=next.js)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue?logo=typescript)
-![Tests](https://img.shields.io/badge/tests-145%20passing-brightgreen)
+## Run it
 
-## Features
+Double-click `run.bat`. On first run it builds the web app (needs Node.js), then opens http://127.0.0.1:8000.
+Or run it by hand:
 
-- **Dashboard** — Captain picks, differentials, hot form, best value, transfer activity at a glance
-- **Players** — Full stats table with search, sort by points/form/xPts/value, click-through to detailed profiles
-- **Player Detail** — Gameweek history, cumulative points chart, moving average, upcoming fixtures, season stats
-- **Fixtures** — Fixture difficulty ratings (FDR) grid for all 20 teams
-- **Live** — Real-time match scores, bonus points, and player performances
-- **Optimizer** — Three modes:
-  - **Transfer Advisor** — suggests optimal transfers for your team
-  - **Squad Builder** — builds best XI within budget using knapsack optimization
-  - **Chip Advisor** — recommends when to play Wildcard, Bench Boost, Triple Captain, Free Hit
-
-## Tech Stack
-
-| Layer | Tech |
-|---|---|
-| Framework | Next.js 15 (App Router, Turbopack) |
-| Language | TypeScript (strict) |
-| Styling | Tailwind CSS 3.4 |
-| Charts | Recharts (lazy-loaded) |
-| Testing | Vitest + Testing Library (145 tests) |
-| E2E | Playwright (Chromium) |
-| Deploy | Vercel (London region) |
-| CI/CD | GitHub Actions |
-
-## Getting Started
-
-```bash
-# Install dependencies
-npm install
-
-# Copy env file and configure
-cp .env.example .env.local
-
-# Start dev server (Turbopack)
-npm run dev
+```
+pip install -r requirements.txt
+cd frontend && npm install && npm run build && cd ..
+python -m uvicorn server.main:app --port 8000
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Enter your FPL ID on the start screen. To find it, open your *Points* page on the FPL site; the number after
+`/entry/` in the URL is your ID. The app remembers it, and `http://127.0.0.1:8000/?id=YOURID` works as a bookmark.
 
-## Scripts
+**Frontend development:** run the API as above, then `cd frontend && npm run dev`. Vite serves on port 5173 with hot reload and
+proxies `/api` to port 8000.
 
-| Command | Description |
-|---|---|
-| `npm run dev` | Start dev server with Turbopack |
-| `npm run build` | Production build |
-| `npm start` | Start production server |
-| `npm test` | Run unit/component tests |
-| `npm run test:watch` | Run tests in watch mode |
-| `npm run test:coverage` | Run tests with coverage report |
-| `npm run test:e2e` | Run Playwright E2E tests |
-| `npm run lint` | ESLint check |
+### Structure
+- `server/`: FastAPI. `engine.py` caches season data, odds and projections, and turns plans into JSON. `main.py` holds the routes and serves the built frontend.
+- `frontend/`: React, TypeScript, Vite, Tailwind v4, Lucide icons and Recharts, in the card, table, segmented-control and progress-ring style of
+  [opensourceui.in](https://opensourceui.in). Pages are in `src/pages`, shared pieces in `src/components`.
+- `fpl/`: the model (unchanged; used by both UIs).
+- `app.py`: the original Streamlit version, kept as a fallback (`python -m streamlit run app.py`).
 
-## Environment Variables
+## Weekly routine
 
-See [.env.example](.env.example) for all variables. Key ones:
+1. Open it a day or two before the deadline, then press **Refresh** after the press conferences.
+2. If you've already made transfers this week, correct **Free transfers** and **Bank** under **Settings**
+   (FPL only makes them public after the deadline).
+3. Follow the **Gameweek plan** page. Press **How solid?** when a transfer looks marginal.
+4. Click **Save this plan**, and compare projected with actual points on the **Review** page after the gameweek.
 
-| Variable | Description | Default |
+## How it works
+
+| Layer | File | What it does |
 |---|---|---|
-| `NEXT_PUBLIC_FPL_API_BASE` | FPL API base URL | `https://fantasy.premierleague.com/api` |
-| `NEXT_PUBLIC_SITE_URL` | Your deployed domain (for sitemap/OG) | `https://fpl-sigma.vercel.app` |
-| `NEXT_PUBLIC_APP_VERSION` | App version shown in footer | `1.0.0` |
+| Data | `fpl/api.py`, `fpl/data.py` | Public FPL API with a disk cache; match-level history for every player |
+| Projections | `fpl/projections.py` | Team attack/defence from match xG; opponent-adjusted per-90 rates shrunk to a price prior; minutes model; this season's scoring incl. defensive contributions |
+| Your team | `fpl/my_team.py` | Squad, selling prices (50% profit rule), free-transfer count, chips left |
+| Planning | `fpl/optimizer.py` | Multi-week mixed-integer plan: transfers, hits, FT rollover, XI, captain, chips; robustness re-solves; Free Hit squad |
+| Advice | `fpl/advice.py` | Captain simulation (haul/blank chances), ownership-aware risk modes, chip timing, decision log |
 
-## Architecture
+## Does it beat "use past points"?
 
-```
-app/
-├── page.tsx              # Dashboard (server-rendered)
-├── players/              # Player list + [id] detail
-├── fixtures/             # FDR grid
-├── live/                 # Live match scores
-├── optimizer/            # Transfer/Squad/Chip modes
-├── api/                  # API routes (fpl, fixtures, player, live, health, vitals)
-├── layout.tsx            # Root layout (SSR hydration, metadata)
-├── sitemap.ts            # Dynamic sitemap (700+ player pages)
-├── robots.ts             # Crawler rules
-├── manifest.ts           # PWA manifest
-└── opengraph-image.tsx   # Dynamic OG image
+`python backtest.py` rebuilds the model for each past gameweek using only earlier matches, then checks
+what actually happened. On GW6–15 of 2026/27:
 
-components/               # UI components (Navigation, Footer, MatchCard, etc.)
-lib/
-├── fpl-server.ts         # Server-side data fetching + in-memory cache (5 min TTL)
-├── fpl-fetch.ts          # Fetch wrapper (10s timeout, 2 retries, backoff)
-├── fpl-utils.ts          # 30+ pure utility functions
-├── use-fpl-data.tsx      # FPLProvider (SSR hydration → memory cache → localStorage)
-├── optimizer-utils.ts    # Knapsack optimizer, transfer scoring
-└── logger.ts             # Structured logging (JSON prod, human dev)
+| Method | Correlation with next-GW points | Avg next-GW points of its top 30 picks |
+|---|---|---|
+| **This model** | **0.43** | **4.50** |
+| Recent form (last 4 GWs) | 0.36 | 3.68 |
+| Points per game | 0.30 | 2.91 |
 
-workers/
-└── squad-builder.worker.ts  # Web Worker for heavy optimization
+Injury flags are switched off in the backtest to avoid hindsight. Single gameweeks remain noisy: the edge
+shows up across many decisions, not every week.
 
-__tests__/                # 145 unit + component tests
-e2e/                      # Playwright smoke tests
-```
+## Bookmaker odds (The Odds API)
 
-### Data Flow
+Your key lives in `.streamlit/secrets.toml` as `ODDS_API_KEY = "..."`. Keep that file private.
+You can also set the `ODDS_API_KEY` environment variable instead.
 
-1. **Server** — `fpl-server.ts` fetches from FPL API with in-memory cache (5 min TTL, bypasses Next.js 2MB data cache limit)
-2. **SSR Hydration** — Root layout passes `initialData` to `FPLProvider` for instant first paint
-3. **Client** — 3-tier cache: SSR seed → in-memory (5 min) → localStorage (24h fallback)
-4. **Player Detail** — Bootstrap + element-summary fetched in parallel server-side, passed as props
+- **Match odds** (1X2 plus over/under from about 20 UK bookmakers, margin removed) → each team's expected goals,
+  blended 75% odds / 25% xG model. Covers roughly the next 2 gameweeks.
+- **Anytime-goalscorer odds** for the next gameweek → each player's share of their team's goals
+  (60% odds / 40% model), scaled so the bookmaker margin is removed.
+- **Credits:** about 2 per match-odds refresh plus about 10 per goalscorer refresh. Results are cached for 3–6 hours,
+  so normal weekly use costs about 15–40 of the free 500 per month. Credits left are shown in the sidebar.
+- Turn either source off under **Bookmaker odds** in the sidebar. If the API is unreachable, the app falls back
+  to cached odds, then to the model alone.
 
-### Performance
-
-- SSR hydration eliminates loading spinners on first visit
-- Recharts lazy-loaded (~280KB deferred until player detail)
-- Web Worker for squad optimization (off main thread)
-- `React.memo` on high-frequency components
-- Route progress bar for perceived speed
-- Keyboard shortcuts for power users (`?` for help)
-
-### Observability
-
-- Structured logger with JSON output in production
-- Web Vitals reporting (LCP, FID, CLS, FCP, TTFB, INP)
-- `/api/health` endpoint with FPL API connectivity check
-- `Server-Timing` + `X-Request-Id` headers on all requests
-- Error boundary with error reporting
-
-### Security
-
-- Rate limiting: 60 req/min/IP on `/api/*`
-- Security headers: HSTS, CSP, X-Frame-Options, X-Content-Type-Options
-- `poweredByHeader: false`
-- `/api/` blocked from search crawlers
-
-## Deployment
-
-### Vercel (configured)
-
-The project is configured for Vercel deployment:
-
-- **Region**: London (lhr1)
-- **CI/CD**: Push to `main` triggers production deploy via GitHub Actions
-- **Preview**: PRs get automatic preview deployments
-- **Health check**: Deploy verified via `/api/health` endpoint
-
-### Manual Deploy
-
-```bash
-npm run build
-npm start
-```
-
-## License
-
-MIT
+## Not included yet
+Confirmed line-ups and price-change prediction.
