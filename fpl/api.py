@@ -75,23 +75,76 @@ def element_summary(pid: int, ttl: int = 6 * 3600):
     return get(f"element-summary/{pid}/", ttl)
 
 
-def element_summaries(pids, ttl: int = 6 * 3600, workers: int = 8, progress=None):
-    """Fetch many player histories in parallel. Returns {pid: summary}."""
+FINGERPRINT_INDEX = CACHE_DIR / "summaries_index.json"
+MAX_SUMMARY_AGE = 7 * 24 * 3600  # re-check a player at least weekly, to pick up late data corrections
+
+
+def event_live(gw: int, ttl: int = 1800):
+    """Every player's stats for one gameweek, in one request."""
+    return get(f"event/{gw}/live/", ttl)
+
+
+def element_summaries(pids, ttl: int = 6 * 3600, workers: int = 8, progress=None, fingerprints: dict | None = None,
+                      patch=None):
+    """Fetch many player histories in parallel. Returns {pid: summary}.
+
+    With fingerprints ({pid: str} built from data that changes whenever a player's
+    match history does), a cached history is reused for as long as its fingerprint
+    is unchanged, however old it is (up to MAX_SUMMARY_AGE). Only players whose
+    data moved are downloaded, and a Refresh between matches costs none.
+
+    patch(pid, cached_summary) -> summary | None may bring a stale cached history up
+    to date without downloading (e.g. from the gameweek "live" data); None means
+    download it after all.
+    """
     pids = list(pids)
     out = {}
+    index: dict = {}
+    if fingerprints is not None and FINGERPRINT_INDEX.exists():
+        try:
+            index = json.loads(FINGERPRINT_INDEX.read_text(encoding="utf-8"))
+        except ValueError:
+            index = {}
+    now = time.time()
+
+    def fresh_enough(pid) -> bool:
+        cp = _cache_path(f"element-summary/{pid}/")
+        if not cp.exists():
+            return False
+        if fingerprints is not None:
+            return index.get(str(pid)) == fingerprints.get(pid) and now - cp.stat().st_mtime < MAX_SUMMARY_AGE
+        return bool(ttl) and now - cp.stat().st_mtime < ttl
 
     def one(pid):
         try:
-            return pid, element_summary(pid, ttl)
+            if fresh_enough(pid):
+                return pid, element_summary(pid, 10**9), True
+            cp = _cache_path(f"element-summary/{pid}/")
+            if patch is not None and cp.exists():
+                try:
+                    patched = patch(pid, json.loads(cp.read_text(encoding="utf-8")))
+                except Exception:
+                    patched = None
+                if patched is not None:
+                    cp.write_text(json.dumps(patched), encoding="utf-8")
+                    return pid, patched, True
+            data = element_summary(pid, 0)
+            # get() falls back to a stale cache when the download fails: don't mark that as current
+            current = _cache_path(f"element-summary/{pid}/").stat().st_mtime >= now - 1
+            return pid, data, current
         except FPLError:
-            return pid, None
+            return pid, None, False
 
     with ThreadPoolExecutor(max_workers=workers) as ex:
-        for i, (pid, data) in enumerate(ex.map(one, pids)):
+        for i, (pid, data, current) in enumerate(ex.map(one, pids)):
             if data is not None:
                 out[pid] = data
+                if fingerprints is not None and pid in fingerprints and current:
+                    index[str(pid)] = fingerprints[pid]
             if progress:
                 progress((i + 1) / len(pids))
+    if fingerprints is not None:
+        FINGERPRINT_INDEX.write_text(json.dumps(index), encoding="utf-8")
     return out
 
 
