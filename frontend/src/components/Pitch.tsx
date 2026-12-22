@@ -1,8 +1,23 @@
 import clsx from 'clsx'
+import { useState } from 'react'
 import type { Player } from '../lib/api'
 import { kit, oppText } from '../lib/format'
 
-export function Shirt({ team, size = 40 }: { team: string; size?: number }) {
+/** The club's real kit (FPL's own shirt images; goalkeepers get the keeper kit). Falls back to a drawn shirt offline. */
+export function Shirt({ p, size = 40 }: { p: Pick<Player, 'team_short' | 'team_code' | 'pos'>; size?: number }) {
+  const [failed, setFailed] = useState(false)
+  if (!failed && p.team_code) {
+    const res = size > 44 ? 110 : 66
+    const src = `https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${p.team_code}${p.pos === 'GKP' ? '_1' : ''}-${res}.webp`
+    return (
+      <img src={src} width={size} height={size} alt="" loading="lazy" draggable={false} onError={() => setFailed(true)}
+        className="object-contain drop-shadow-[0_2px_2px_rgba(0,0,0,0.25)]" style={{ width: size, height: size }} />
+    )
+  }
+  return <DrawnShirt team={p.team_short} size={size} />
+}
+
+function DrawnShirt({ team, size }: { team: string; size: number }) {
   const [body, trim] = kit(team)
   const stroke = body.toUpperCase() === '#FFFFFF' ? '#d4d4d8' : 'rgba(0,0,0,0.15)'
   return (
@@ -23,7 +38,7 @@ function Slot({ p, gw, captain, vice, onClick, bench }: {
     <button type="button" onClick={() => onClick?.(p)}
       className="group relative flex w-[92px] flex-col items-center gap-0.5 rounded-xl p-1 transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
       <div className="relative">
-        <Shirt team={p.team_short} size={bench ? 38 : 46} />
+        <Shirt p={p} size={bench ? 40 : 50} />
         {captain && <span className="absolute -right-1.5 -top-1 grid size-5 place-items-center rounded-full bg-violet-600 text-[10px] font-bold text-white ring-2 ring-white">C</span>}
         {vice && <span className="absolute -right-1.5 -top-1 grid size-5 place-items-center rounded-full bg-zinc-800 text-[10px] font-bold text-white ring-2 ring-white">V</span>}
         {p.flag && <span className="absolute -left-1.5 -top-1 grid size-5 place-items-center rounded-full bg-amber-400 text-[11px] font-bold text-amber-950 ring-2 ring-white" title={p.flag}>!</span>}

@@ -95,7 +95,7 @@ export function PlayersPage({ settings, squad, nextGw, onSelect, onLoaded }: {
             {view.map(p => (
               <tr key={p.id} onClick={() => onSelect(p)} className="cursor-pointer border-b border-zinc-50 hover:bg-zinc-50">
                 <td className="px-4 py-2">
-                  <div className="flex items-center gap-2.5"><Shirt team={p.team_short} size={26} />
+                  <div className="flex items-center gap-2.5"><Shirt p={p} size={26} />
                     <div className="min-w-0"><div className="flex items-center gap-1.5 font-medium">{p.name}
                       {squad.includes(p.id) && <Badge tone="green">yours</Badge>}{p.flag && <Badge tone="amber">!</Badge>}</div>
                       <div className="text-[11px] text-zinc-500">{p.pos} · {p.team_short}</div></div></div>

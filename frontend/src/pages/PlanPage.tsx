@@ -50,13 +50,13 @@ export function PlanPage({ d, settings, onSelect }: { d: Dashboard; settings: Se
                 return (
                   <div key={m.in} className="grid grid-cols-[1fr_auto_1fr_auto] items-center gap-3 rounded-xl border border-zinc-100 bg-zinc-50/60 p-3">
                     <button onClick={() => onSelect(o)} className="flex min-w-0 items-center gap-3 text-left">
-                      <Shirt team={o.team_short} size={34} />
+                      <Shirt p={o} size={34} />
                       <div className="min-w-0"><div className="truncate font-medium text-rose-700">{o.name}</div>
                         <div className="text-[12px] text-zinc-500">sell {money(m.sell)} · {f1(o.xp_total)} xP</div></div>
                     </button>
                     <ArrowRight className="size-4 text-zinc-400" />
                     <button onClick={() => onSelect(i)} className="flex min-w-0 items-center gap-3 text-left">
-                      <Shirt team={i.team_short} size={34} />
+                      <Shirt p={i} size={34} />
                       <div className="min-w-0"><div className="truncate font-medium text-emerald-700">{i.name}</div>
                         <div className="truncate text-[12px] text-zinc-500">{money(m.buy)} · next {oppText(i.fixtures[String(gw)])}</div></div>
                     </button>

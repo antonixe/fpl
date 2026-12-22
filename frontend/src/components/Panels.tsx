@@ -181,7 +181,7 @@ export function PlayerSheet({ p, gws, settings, set, inSquad }: {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <Shirt team={p.team_short} size={64} />
+        <Shirt p={p} size={64} />
         <div className="min-w-0">
           <h3 className="truncate text-lg font-semibold">{p.full_name}</h3>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
