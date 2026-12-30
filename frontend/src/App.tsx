@@ -181,7 +181,7 @@ export default function App() {
   const sel = useMemo(() => (selected ? (data?.players[String(selected.id)] ?? selected) : null), [selected, data])
 
   if (entry == null || (!data && error && !loading)) {
-    return <Landing error={entry != null ? error : null} onSubmit={id => { setError(null); setEntry(id) }} />
+    return <Landing error={entry != null ? error : null} onSubmit={id => { if (id === entry) load(); else { setError(null); setEntry(id) } }} />
   }
   if (!data) return <div className="grid min-h-full place-items-center"><Spinner label="Loading your team and building projections (first load takes about 20 seconds)…" /></div>
 

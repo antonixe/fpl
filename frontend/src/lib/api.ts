@@ -130,7 +130,8 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   })
   if (!res.ok) {
-    let msg = `Request failed (${res.status})`
+    // our API always explains itself in JSON; anything else means the request never reached it
+    let msg = `The FPL Assistant server isn't responding (${res.status}). Try again in a minute.`
     try { msg = (await res.json()).detail ?? msg } catch { /* not json */ }
     throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg))
   }
