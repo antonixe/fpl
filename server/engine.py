@@ -349,6 +349,7 @@ class Engine:
     def review(self, entry_id: int) -> dict:
         mgr = self.manager(entry_id)
         h = mgr.history[["event", "points", "event_transfers_cost", "overall_rank", "points_on_bench"]]
+        # plans saved on this PC (Streamlit, or before the web app kept them in the browser)
         log = advice.load_decisions(entry_id)
         proj = {} if log.empty else dict(zip(log["gw"], log["xp"]))
         caps = {} if log.empty else dict(zip(log["gw"], log["captain"]))
@@ -357,17 +358,6 @@ class Engine:
                  "projected": proj.get(int(r.event)), "captain": caps.get(int(r.event))}
                 for r in h.itertuples()]
         return py({"rows": rows})
-
-    def save_decision(self, entry_id: int, st: Settings) -> dict:
-        d = self.dashboard(entry_id, st)
-        w0 = d["plan"]["weeks"][0]
-        name = lambda p: d["players"][str(p)]["name"]  # noqa: E731
-        advice.log_decision(entry_id, d["meta"]["next_gw"], {
-            "xp": w0["xp"], "captain": d["captain"][0]["player"],
-            "transfers_in": [name(p) for p in w0["transfers_in"]],
-            "transfers_out": [name(p) for p in w0["transfers_out"]],
-            "hits": w0["hits"], "xi": [name(p) for p in w0["xi"]]})
-        return {"ok": True}
 
 
 ENGINE = Engine()

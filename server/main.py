@@ -109,11 +109,6 @@ async def review(entry_id: int):
     return await run_in_threadpool(ENGINE.review, entry_id)
 
 
-@app.post("/api/decision")
-async def decision(req: TeamRequest):
-    return await run_in_threadpool(ENGINE.save_decision, req.entry_id, req.settings.to())
-
-
 @app.post("/api/refresh")
 async def refresh():
     ENGINE.refresh()

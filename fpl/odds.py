@@ -20,17 +20,17 @@ import re
 import time
 import tomllib
 import unicodedata
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import requests
 from scipy.optimize import minimize
 
+from .paths import DATA_DIR, ROOT
+
 BASE = "https://api.the-odds-api.com/v4/"
 SPORT = "soccer_epl"
-ROOT = Path(__file__).resolve().parent.parent
-CACHE_DIR = ROOT / ".cache" / "odds"
+CACHE_DIR = DATA_DIR / ".cache" / "odds"
 QUOTA_FILE = CACHE_DIR / "quota.json"
 
 TEAM_ALIASES = {

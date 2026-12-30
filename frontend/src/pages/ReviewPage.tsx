@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Card, ErrorBox, Spinner, Stat } from '../components/ui'
 import { api, type ReviewRow } from '../lib/api'
-import { f1, int } from '../lib/format'
+import { f1, int, signed } from '../lib/format'
+import { withSavedPlans } from '../lib/plans'
 
 export function ReviewPage({ entryId }: { entryId: number }) {
   const [rows, setRows] = useState<ReviewRow[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  useEffect(() => { api.review(entryId).then(r => setRows(r.rows)).catch(e => setErr(e.message)) }, [entryId])
+  useEffect(() => { api.review(entryId).then(r => setRows(withSavedPlans(r.rows, entryId))).catch(e => setErr(e.message)) }, [entryId])
   if (err) return <ErrorBox message={err} />
   if (!rows) return <Spinner />
   const logged = rows.filter(r => r.projected != null)
@@ -20,7 +21,7 @@ export function ReviewPage({ entryId }: { entryId: number }) {
           <Stat label="Average per GW" value={f1(avg)} />
           <Stat label="Best GW" value={Math.max(...rows.map(r => r.points))} />
           <Stat label="Hit points spent" value={rows.reduce((s, r) => s + r.hits, 0)} />
-          <Stat label="Saved plans vs actual" value={logged.length ? `${diff >= 0 ? '+' : ''}${diff}` : '—'} hint={logged.length ? `${logged.length} weeks logged` : 'save a plan each week'} />
+          <Stat label="Saved plans vs actual" value={logged.length ? signed(diff) : '—'} hint={logged.length ? `${logged.length} weeks logged` : 'save a plan each week'} />
         </div>
       </Card>
       <Card title="Points per gameweek" subtitle="Bars show actual points; the line shows the projection you saved">
@@ -58,7 +59,7 @@ export function ReviewPage({ entryId }: { entryId: number }) {
           </table>
         </div>
       </Card>
-      <p className="text-[12px] text-zinc-500">Judge decisions by expected value, not one result: a good move can still blank. What matters is beating your projections over many weeks.</p>
+      <p className="text-[12px] text-zinc-500">Judge decisions by expected value, not one result: a good move can still blank. What matters is beating your projections over many weeks. Saved plans stay in this browser, so clearing its site data removes them.</p>
     </div>
   )
 }

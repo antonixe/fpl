@@ -1,8 +1,9 @@
-streamlit>=1.40
+# Web app (FastAPI). Vercel installs this file, so keep it small: Python functions are limited to 500 MB.
+# The Streamlit version needs requirements-streamlit.txt instead.
 pandas>=2.0
 numpy>=1.26
-PuLP>=2.8
+scipy>=1.11
+PuLP>=2.8,<4  # 4.0 stopped bundling the CBC solver that fpl/optimizer.py uses
 requests>=2.31
-plotly>=5.20
 fastapi>=0.110
 uvicorn>=0.29

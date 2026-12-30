@@ -4,6 +4,7 @@ import { Pitch, Shirt } from '../components/Pitch'
 import { Badge, Button, Card, Ring } from '../components/ui'
 import { api, type Dashboard, type Player, type Robust, type Settings } from '../lib/api'
 import { f1, money, oppText, signed } from '../lib/format'
+import { savePlan } from '../lib/plans'
 
 export function PlanPage({ d, settings, onSelect }: { d: Dashboard; settings: Settings; onSelect: (p: Player) => void }) {
   const P = (id: number) => d.players[String(id)]
@@ -16,6 +17,7 @@ export function PlanPage({ d, settings, onSelect }: { d: Dashboard; settings: Se
   const [rLoading, setRLoading] = useState(false)
   const [rError, setRError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  const [saveError, setSaveError] = useState(false)
   const flagged = w0.xi.map(P).filter(p => p?.flag)
 
   const runRobust = async () => {
@@ -24,7 +26,7 @@ export function PlanPage({ d, settings, onSelect }: { d: Dashboard; settings: Se
     setRLoading(false)
   }
   const count = (list: Robust['ins'], id: number) => list.find(x => x.id === id)?.count ?? 0
-  const save = async () => { await api.decision(d.manager.entry_id, settings); setSaved(true) }
+  const save = () => { try { savePlan(d); setSaved(true); setSaveError(false) } catch { setSaveError(true) } }
 
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
@@ -147,8 +149,9 @@ export function PlanPage({ d, settings, onSelect }: { d: Dashboard; settings: Se
         )}
 
         <Button className="w-full" variant={saved ? 'secondary' : 'primary'} onClick={save} disabled={saved}>
-          {saved ? <><Check className="size-4" />Saved to your decision log</> : <><Save className="size-4" />Save this plan</>}
+          {saved ? <><Check className="size-4" />Saved in this browser</> : <><Save className="size-4" />Save this plan</>}
         </Button>
+        {saveError && <p className="text-center text-[12px] text-rose-700">Your browser wouldn't store the plan. Check that site data is allowed and try again.</p>}
       </div>
     </div>
   )
