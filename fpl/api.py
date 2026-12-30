@@ -13,8 +13,10 @@ from pathlib import Path
 
 import requests
 
+from .paths import DATA_DIR
+
 BASE = "https://fantasy.premierleague.com/api/"
-CACHE_DIR = Path(__file__).resolve().parent.parent / ".cache"
+CACHE_DIR = DATA_DIR / ".cache"
 HEADERS = {"User-Agent": "Mozilla/5.0 (fpl-assistant)"}
 
 _session = requests.Session()
@@ -35,7 +37,7 @@ def get(path: str, ttl: int = 3600, retries: int = 3):
 
     ttl is in seconds; ttl=0 forces a fresh download.
     """
-    CACHE_DIR.mkdir(exist_ok=True)
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cp = _cache_path(path)
     if ttl and cp.exists() and time.time() - cp.stat().st_mtime < ttl:
         return json.loads(cp.read_text(encoding="utf-8"))

@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-LOG_DIR = Path(__file__).resolve().parent.parent / "decisions"
+from .paths import DATA_DIR
+
+LOG_DIR = DATA_DIR / "decisions"
 
 RISK_MODES = {
     "Protect rank": 0.0,   # pure expected points: follow the template, avoid big swings
@@ -118,7 +119,7 @@ def chip_report(plan: dict, xp: pd.DataFrame, chips_available: list[str], chip_w
 
 # ---------------------------------------------------------------- decision log
 def log_decision(entry_id: int, gw: int, record: dict):
-    LOG_DIR.mkdir(exist_ok=True)
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
     path = LOG_DIR / f"{entry_id}.jsonl"
     record = {**record, "entry": entry_id, "gw": gw, "saved_at": datetime.now(timezone.utc).isoformat()}
     with path.open("a", encoding="utf-8") as f:

@@ -25,7 +25,23 @@ proxies `/api` to port 8000.
 - `frontend/`: React, TypeScript, Vite, Tailwind v4, Lucide icons and Recharts, in the card, table, segmented-control and progress-ring style of
   [opensourceui.in](https://opensourceui.in). Pages are in `src/pages`, shared pieces in `src/components`.
 - `fpl/`: the model (unchanged; used by both UIs).
-- `app.py`: the original Streamlit version, kept as a fallback (`python -m streamlit run app.py`).
+- `app.py`: the original Streamlit version, kept as a fallback (`pip install -r requirements-streamlit.txt`, then
+  `python -m streamlit run app.py`).
+
+### Deploy on Vercel
+`vercel.json` defines one project with two services on one domain:
+
+| Service | Root | Public path |
+|---|---|---|
+| `api` (FastAPI, `server.main:app`) | `.` | `/api/*` |
+| `frontend` (Vite) | `frontend` | everything else |
+
+The browser calls `/api/...` on the same domain and neither service calls the other, so there are no bindings.
+
+- Add `ODDS_API_KEY` under the project's environment variables to use bookmaker odds.
+- Functions can only write to a temporary folder (see `fpl/paths.py`), so caches start empty on each new instance.
+  Each new instance that uses odds spends about 12 Odds API credits.
+- To run both services together locally: `cd frontend && npm install && cd ..`, then `vercel dev`.
 
 ## Weekly routine
 
@@ -34,6 +50,7 @@ proxies `/api` to port 8000.
    (FPL only makes them public after the deadline).
 3. Follow the **Gameweek plan** page. Press **How solid?** when a transfer looks marginal.
 4. Click **Save this plan**, and compare projected with actual points on the **Review** page after the gameweek.
+   Plans are saved in the browser you use, so they don't follow you to another device.
 
 ## How it works
 

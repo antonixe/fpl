@@ -147,6 +147,5 @@ export const api = {
   players: (settings: Settings) => call<{ gws: number[]; players: Player[] }>('players', settings),
   fixtures: (settings: Settings) => call<FixturesData>('fixtures', settings),
   review: (entry_id: number) => call<{ rows: ReviewRow[] }>(`review/${entry_id}`),
-  decision: (entry_id: number, settings: Settings) => call<{ ok: boolean }>('decision', { entry_id, settings }),
   refresh: () => call<{ ok: boolean }>('refresh', {}),
 }
