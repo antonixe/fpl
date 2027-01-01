@@ -36,15 +36,15 @@ function Slot({ p, gw, captain, vice, onClick, bench }: {
   const xp = p.xp[String(gw)] ?? 0
   return (
     <button type="button" onClick={() => onClick?.(p)}
-      className="group relative flex w-[92px] flex-col items-center gap-0.5 rounded-xl p-1 transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+      className="group relative flex w-full min-w-0 max-w-[92px] flex-col items-center gap-0.5 rounded-xl py-1 transition sm:p-1 hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
       <div className="relative">
         <Shirt p={p} size={bench ? 40 : 50} />
         {captain && <span className="absolute -right-1.5 -top-1 grid size-5 place-items-center rounded-full bg-violet-600 text-[10px] font-bold text-white ring-2 ring-white">C</span>}
         {vice && <span className="absolute -right-1.5 -top-1 grid size-5 place-items-center rounded-full bg-zinc-800 text-[10px] font-bold text-white ring-2 ring-white">V</span>}
         {p.flag && <span className="absolute -left-1.5 -top-1 grid size-5 place-items-center rounded-full bg-amber-400 text-[11px] font-bold text-amber-950 ring-2 ring-white" title={p.flag}>!</span>}
       </div>
-      <div className={clsx('w-full truncate rounded-t-md px-1 text-center text-[11px] font-semibold', bench ? 'bg-zinc-800 text-white' : 'bg-white text-zinc-900')}>{p.name}</div>
-      <div className="-mt-0.5 flex w-full items-center justify-between rounded-b-md bg-zinc-900/85 px-1.5 text-[10px] text-white">
+      <div className={clsx('w-full truncate rounded-t-md px-0.5 text-center text-[10px] font-semibold sm:px-1 sm:text-[11px]', bench ? 'bg-zinc-800 text-white' : 'bg-white text-zinc-900')}>{p.name}</div>
+      <div className="-mt-0.5 flex w-full items-center justify-between rounded-b-md bg-zinc-900/85 px-1 text-[10px] text-white sm:px-1.5">
         <span className="truncate opacity-80">{oppText(p.fixtures[String(gw)]).replace(/ \((H|A)\)/g, (_m, h) => (h === 'H' ? '' : ' (a)'))}</span>
         <span className="tabular font-semibold">{(captain ? xp * 2 : xp).toFixed(1)}</span>
       </div>
@@ -60,7 +60,7 @@ export function Pitch({ xi, bench, players, gw, captain, vice, onSelect }: {
   const rows = (['GKP', 'DEF', 'MID', 'FWD'] as const).map(pos => xi.map(get).filter(p => p && p.pos === pos))
   return (
     <div className="overflow-hidden rounded-2xl ring-1 ring-zinc-200">
-      <div className="pitch relative px-2 py-5">
+      <div className="pitch relative px-1 py-5 sm:px-2">
         <div className="pointer-events-none absolute inset-x-6 top-1/2 h-px bg-white/25" />
         <div className="pointer-events-none absolute left-1/2 top-1/2 size-24 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/25" />
         <div className="pointer-events-none absolute left-1/2 top-0 h-12 w-48 -translate-x-1/2 border-x border-b border-white/25" />
@@ -72,11 +72,11 @@ export function Pitch({ xi, bench, players, gw, captain, vice, onSelect }: {
           ))}
         </div>
       </div>
-      <div className="flex items-center justify-center gap-1 bg-zinc-100 px-2 py-3 sm:gap-3">
+      <div className="flex items-center justify-center gap-1 bg-zinc-100 px-1 py-3 sm:gap-3 sm:px-2">
         {bench.map((id, i) => {
           const p = get(id)
           return p ? (
-            <div key={id} className="flex flex-col items-center">
+            <div key={id} className="flex w-full min-w-0 max-w-[92px] flex-col items-center">
               <span className="mb-0.5 text-[10px] font-medium text-zinc-500">{i === 0 ? 'GK' : `Sub ${i}`}</span>
               <Slot p={p} gw={gw} bench onClick={onSelect} />
             </div>

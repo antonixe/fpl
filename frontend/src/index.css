@@ -31,6 +31,12 @@ body {
 
 input[type="range"] { accent-color: var(--color-brand-600); }
 
+/* phones and tablets: fields big enough to tap, and 16px text so iOS doesn't zoom in on focus */
+@media (width < 64rem) {
+  select, input:not([type="range"]) { font-size: 16px; min-height: 44px; }
+  input[type="range"] { height: 32px; }
+}
+
 @keyframes fade-up { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 .fade-up { animation: fade-up .35s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .fade-up { animation: none; } }

@@ -41,18 +41,19 @@ export function ReviewPage({ entryId }: { entryId: number }) {
         </div>
       </Card>
       <Card title="History" padded={false}>
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
+        <div className="mt-3 overflow-x-auto md:mt-0">
+          <table className="w-full text-[13px] max-md:[&_.text-right]:pl-2">
             <thead><tr className="border-y border-zinc-100 bg-zinc-50/70 text-left text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              <th className="px-4 py-2.5">GW</th><th className="text-right">Points</th><th className="text-right">Projected</th><th className="text-right">Hits</th>
-              <th className="text-right">Bench</th><th className="px-4 text-right">Overall rank</th><th className="px-4">Captain (saved)</th></tr></thead>
+              <th className="px-4 py-2.5 max-md:pr-2">GW</th><th className="text-right">Points</th><th className="text-right">Proj<span className="max-md:hidden">ected</span></th><th className="hidden text-right md:table-cell">Hits</th>
+              <th className="text-right">Bench</th><th className="px-4 text-right"><span className="max-md:hidden">Overall </span>rank</th><th className="hidden px-4 md:table-cell">Captain (saved)</th></tr></thead>
             <tbody>
               {[...rows].reverse().map(r => (
                 <tr key={r.gw} className="border-b border-zinc-50">
-                  <td className="px-4 py-2">{r.gw}</td><td className="text-right font-semibold tabular">{r.points}</td>
-                  <td className="text-right tabular text-zinc-500">{f1(r.projected)}</td><td className="text-right tabular">{r.hits ? `-${r.hits}` : ''}</td>
+                  <td className="px-4 py-2 max-md:pr-2">{r.gw}{r.captain && <div className="text-[11px] text-zinc-500 md:hidden">{r.captain} (C)</div>}</td>
+                  <td className="text-right font-semibold tabular">{r.points}{r.hits > 0 && <span className="ml-1 text-[11px] font-normal text-rose-700 md:hidden">-{r.hits}</span>}</td>
+                  <td className="text-right tabular text-zinc-500">{f1(r.projected)}</td><td className="hidden text-right tabular md:table-cell">{r.hits ? `-${r.hits}` : ''}</td>
                   <td className="text-right tabular text-zinc-500">{r.bench}</td><td className="px-4 text-right tabular">{int(r.rank)}</td>
-                  <td className="px-4 text-zinc-600">{r.captain ?? ''}</td>
+                  <td className="hidden px-4 text-zinc-600 md:table-cell">{r.captain ?? ''}</td>
                 </tr>
               ))}
             </tbody>

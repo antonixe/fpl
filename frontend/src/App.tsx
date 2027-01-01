@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import {
-  ArrowLeftRight, BookOpen, CalendarDays, Clock, LayoutDashboard, LineChart, Loader2, LogOut, RefreshCw,
+  ArrowLeftRight, BookOpen, CalendarDays, Clock, LayoutDashboard, LineChart, Loader2, LogOut, Menu, RefreshCw,
   Settings2, Shirt as ShirtIcon, Sparkles, Trophy, Users,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
@@ -28,6 +28,8 @@ const NAV = [
   { id: 'method', label: 'How it works', icon: BookOpen },
 ] as const
 type PageId = (typeof NAV)[number]['id']
+/** Pages with their own tab on phones and tablets; the rest sit under More. */
+const TABS: Partial<Record<PageId, string>> = { plan: 'Plan', transfers: 'Transfers', squad: 'Squad', players: 'Players' }
 
 const LS_ENTRY = 'fpl.entry'
 const LS_SETTINGS = 'fpl.settings'
@@ -46,23 +48,34 @@ function readPage(): PageId {
 }
 
 function HeaderStats({ m, made, className }: { m: Dashboard['manager']; made: number; className?: string }) {
-  const items: { label: string; value: string; hint?: string }[] = [
-    { label: 'Overall rank', value: int(m.rank) },
-    { label: 'Total points', value: String(m.points), hint: m.last_points != null ? `${m.last_points} last GW` : undefined },
-    { label: 'Bank', value: money(m.bank) },
-    { label: 'Free transfers', value: String(m.free_transfers), hint: made ? `after ${made} made` : undefined },
+  const items: { label: string; short: string; value: string; hint?: string }[] = [
+    { label: 'Overall rank', short: 'Rank', value: int(m.rank) },
+    { label: 'Total points', short: 'Points', value: String(m.points), hint: m.last_points != null ? `${m.last_points} last GW` : undefined },
+    { label: 'Bank', short: 'Bank', value: money(m.bank) },
+    { label: 'Free transfers', short: 'FTs', value: String(m.free_transfers), hint: made ? `after ${made} made` : undefined },
   ]
   return (
     <div className={clsx('divide-x divide-zinc-100 rounded-xl bg-white ring-1 ring-zinc-200/80', className)}>
       {items.map(s => (
-        <div key={s.label} className="min-w-0 flex-1 px-4 py-1.5">
-          <div className="truncate text-[11px] font-medium text-zinc-500">{s.label}</div>
+        <div key={s.label} className="min-w-0 flex-auto px-3 py-1.5 sm:flex-1 sm:px-4">
+          <div className="truncate text-[11px] font-medium text-zinc-500"><span className="sm:hidden">{s.short}</span><span className="max-sm:hidden">{s.label}</span></div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-[15px] font-semibold tabular">{s.value}</span>
-            {s.hint && <span className="truncate text-[11px] text-zinc-400">{s.hint}</span>}
+            {s.hint && <span className="truncate max-sm:hidden text-[11px] text-zinc-400">{s.hint}</span>}
           </div>
         </div>
       ))}
+    </div>
+  )
+}
+
+function OddsStatus({ odds }: { odds: Dashboard['meta']['odds'] }) {
+  if (!odds.used) return <div className="rounded-xl bg-zinc-100 p-3 text-[12px] text-zinc-600">Model only (odds off)</div>
+  return (
+    <div className="rounded-xl bg-emerald-50 p-3 text-[12px] text-emerald-900 ring-1 ring-emerald-100">
+      <div className="font-medium">Odds active</div>
+      <div className="text-emerald-800/80">{odds.fixtures} fixtures · {odds.players} scorer prices</div>
+      {odds.quota?.remaining != null && <div className="text-emerald-800/80">{odds.quota.remaining} credits left</div>}
     </div>
   )
 }
@@ -91,19 +104,19 @@ function Landing({ onSubmit, error }: { onSubmit: (id: number) => void; error?: 
   const [v, setV] = useState('')
   const submit = (e: FormEvent) => { e.preventDefault(); if (/^\d+$/.test(v.trim())) onSubmit(Number(v.trim())) }
   return (
-    <div className="grid min-h-full place-items-center bg-[radial-gradient(ellipse_at_top,_#d1fae5,_transparent_55%)] px-4 py-16">
+    <div className="grid min-h-full place-items-center bg-[radial-gradient(ellipse_at_top,_#d1fae5,_transparent_55%)] px-4 py-10 sm:py-16">
       <div className="w-full max-w-xl text-center fade-up">
         <div className="mx-auto mb-6 grid size-14 place-items-center rounded-2xl bg-zinc-900 text-white shadow-lg"><Trophy className="size-7" /></div>
-        <h1 className="text-4xl font-semibold tracking-tight">Your FPL gameweek, planned.</h1>
+        <h1 className="text-3xl font-semibold sm:text-4xl tracking-tight">Your FPL gameweek, planned.</h1>
         <p className="mx-auto mt-3 max-w-md text-[15px] text-zinc-600">Transfers planned weeks ahead, captaincy from 8,000 simulations, and bookmaker odds blended into every projection.</p>
-        <form onSubmit={submit} className="mx-auto mt-8 flex max-w-md gap-2 rounded-2xl bg-white p-2 shadow-sm ring-1 ring-zinc-200">
+        <form onSubmit={submit} className="mx-auto mt-8 flex max-w-md flex-col gap-2 rounded-2xl sm:flex-row bg-white p-2 shadow-sm ring-1 ring-zinc-200">
           <input autoFocus inputMode="numeric" value={v} onChange={e => setV(e.target.value)} placeholder="Your FPL ID, e.g. 1234567"
-            className="flex-1 rounded-xl px-3 text-[15px] outline-none" />
+            className="min-w-0 flex-1 rounded-xl px-3 text-[15px] outline-none max-sm:text-center" />
           <Button type="submit" disabled={!/^\d+$/.test(v.trim())}>Get my plan</Button>
         </form>
         {error && <p className="mt-3 text-[13px] text-rose-600">{error}</p>}
         <p className="mt-3 text-[12px] text-zinc-500">On the FPL site, open <b>Points</b>. Your ID is the number after <code className="rounded bg-zinc-100 px-1">/entry/</code> in the address.</p>
-        <div className="mt-12 grid gap-3 text-left sm:grid-cols-3">
+        <div className="mt-8 grid gap-3 text-left sm:mt-12 sm:grid-cols-3">
           {[
             ['Multi-week transfers', 'Knows when to roll, when a hit pays, and how to line up chips.'],
             ['Smarter captaincy', 'Haul and blank chances, adjusted for ownership and your goal.'],
@@ -126,6 +139,7 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   const [selected, setSelected] = useState<Player | null>(null)
   const [known, setKnown] = useState<Record<string, Player>>({})
   const [, tick] = useState(0)
@@ -168,15 +182,16 @@ export default function App() {
   useEffect(() => { load() }, [load])
 
   const set = useCallback((p: Partial<Settings>) => setSettings(s => ({ ...s, ...p })), [])
-  const go = (p: PageId) => { location.hash = p; setPage(p); window.scrollTo({ top: 0 }) }
+  const go = (p: PageId) => { location.hash = p; setPage(p); setMoreOpen(false); window.scrollTo({ top: 0 }) }
   const signOut = () => {
-    localStorage.removeItem(LS_ENTRY); setEntry(null); setData(null); setError(null)
+    localStorage.removeItem(LS_ENTRY); setEntry(null); setData(null); setError(null); setMoreOpen(false)
     const url = new URL(location.href); url.searchParams.delete('id'); history.replaceState(null, '', url)
   }
   const refresh = async () => { await api.refresh(); load() }
   const onLoadedPlayers = useCallback((ps: Player[]) => setKnown(k => {
     const n = { ...k }; for (const p of ps) if (!n[String(p.id)]) n[String(p.id)] = p; return n
   }), [])
+  const closeMore = useCallback(() => setMoreOpen(false), [])
   const select = useCallback((p: Player) => setSelected(p), [])
   const sel = useMemo(() => (selected ? (data?.players[String(selected.id)] ?? selected) : null), [selected, data])
 
@@ -206,15 +221,7 @@ export default function App() {
           ))}
         </nav>
         <div className="mt-auto space-y-3 px-1">
-          {data.meta.odds.used ? (
-            <div className="rounded-xl bg-emerald-50 p-3 text-[12px] text-emerald-900 ring-1 ring-emerald-100">
-              <div className="font-medium">Odds active</div>
-              <div className="text-emerald-800/80">{data.meta.odds.fixtures} fixtures · {data.meta.odds.players} scorer prices</div>
-              {data.meta.odds.quota?.remaining != null && <div className="text-emerald-800/80">{data.meta.odds.quota.remaining} credits left</div>}
-            </div>
-          ) : (
-            <div className="rounded-xl bg-zinc-100 p-3 text-[12px] text-zinc-600">Model only (odds off)</div>
-          )}
+          <OddsStatus odds={data.meta.odds} />
           <button onClick={signOut} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] text-zinc-500 hover:bg-zinc-100"><LogOut className="size-4" />Switch team</button>
         </div>
       </aside>
@@ -222,10 +229,10 @@ export default function App() {
       <div className="min-w-0 flex-1">
         {/* Header */}
         <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-zinc-50/85 backdrop-blur">
-          <div className="mx-auto flex max-w-[1400px] items-center gap-4 px-4 py-3 lg:px-8">
+          <div className="mx-auto flex max-w-[1400px] items-center gap-3 px-4 py-2.5 sm:gap-4 lg:px-8 lg:py-3">
             {/* identity */}
             <div className="flex min-w-0 items-center gap-3">
-              <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-zinc-900 text-[15px] font-semibold uppercase text-white">
+              <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-zinc-900 text-[15px] max-[400px]:hidden font-semibold uppercase text-white">
                 {m.team_name.trim().slice(0, 1) || 'F'}
               </div>
               <div className="min-w-0">
@@ -242,30 +249,22 @@ export default function App() {
 
             <div className="ml-auto flex shrink-0 items-center gap-2">
               {data.meta.deadline && <Deadline gw={data.meta.next_gw} iso={data.meta.deadline} />}
-              <Button variant="secondary" onClick={refresh} className="!px-2.5" title="Refresh FPL data (prices, injuries). Odds refresh on their own every few hours.">
+              <Button variant="secondary" onClick={refresh} className="!px-2.5 max-lg:w-11" title="Refresh FPL data (prices, injuries). Odds refresh on their own every few hours.">
                 <RefreshCw className="size-4" /><span className="sr-only">Refresh</span>
               </Button>
-              <Button onClick={() => setSettingsOpen(true)}><Settings2 className="size-4" /><span className="hidden sm:inline">Settings</span></Button>
+              <Button onClick={() => setSettingsOpen(true)}><Settings2 className="size-4" /><span className="max-sm:sr-only">Settings</span></Button>
             </div>
           </div>
-          {/* stats (narrower screens): their own full-width row */}
-          <div className="mx-auto max-w-[1400px] px-4 pb-3 lg:px-8 2xl:hidden">
+          {/* stats (laptops): their own full-width row */}
+          <div className="mx-auto hidden max-w-[1400px] px-8 pb-3 lg:block 2xl:hidden">
             <HeaderStats m={m} made={committed.made.length} className="flex w-full" />
           </div>
-          {/* mobile nav */}
-          <nav className="flex gap-1 overflow-x-auto px-3 pb-2 lg:hidden">
-            {NAV.map(n => (
-              <button key={n.id} onClick={() => go(n.id)}
-                className={clsx('flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-medium',
-                  page === n.id ? 'bg-zinc-900 text-white' : 'text-zinc-600 bg-white ring-1 ring-zinc-200')}>
-                <n.icon className="size-3.5" />{n.label}
-              </button>
-            ))}
-          </nav>
         </header>
 
-        <main className="mx-auto max-w-[1400px] px-4 py-6 lg:px-8">
-          <div className="mb-5 flex items-end justify-between">
+        <main className="mx-auto max-w-[1400px] px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 lg:px-8 lg:py-6">
+          {/* stats (phones, tablets): scroll away with the page, to leave room for it */}
+          <HeaderStats m={m} made={committed.made.length} className="mb-5 flex w-full lg:hidden" />
+          <div className="mb-4 flex items-end justify-between gap-3 lg:mb-5">
             <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
             {page === 'plan' && <span className="text-[12px] text-zinc-500">{settings.risk} · {settings.horizon}-week plan</span>}
           </div>
@@ -283,6 +282,32 @@ export default function App() {
         </main>
       </div>
 
+      {/* phones and tablets: tab bar */}
+      <nav aria-label="Pages" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+        {NAV.filter(n => n.id in TABS).map(n => (
+          <button key={n.id} onClick={() => go(n.id)} aria-current={page === n.id ? 'page' : undefined}
+            className={clsx('flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium', page === n.id ? 'text-emerald-700' : 'text-zinc-500')}>
+            <n.icon className="size-5" />{TABS[n.id]}
+          </button>
+        ))}
+        <button onClick={() => setMoreOpen(true)} aria-haspopup="dialog" aria-current={page in TABS ? undefined : 'page'}
+          className={clsx('flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium', page in TABS ? 'text-zinc-500' : 'text-emerald-700')}>
+          <Menu className="size-5" />More
+        </button>
+      </nav>
+
+      <Drawer open={moreOpen} onClose={closeMore} title="More" width="max-w-xs">
+        <div className="space-y-1">
+          {NAV.filter(n => !(n.id in TABS)).map(n => (
+            <button key={n.id} onClick={() => go(n.id)} aria-current={page === n.id ? 'page' : undefined}
+              className={clsx('flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-[15px] font-medium', page === n.id ? 'bg-zinc-900 text-white' : 'text-zinc-700 hover:bg-zinc-100')}>
+              <n.icon className="size-5" />{n.label}
+            </button>
+          ))}
+          <button onClick={signOut} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-[15px] font-medium text-zinc-700 hover:bg-zinc-100"><LogOut className="size-5" />Switch team</button>
+        </div>
+        <div className="mt-5"><OddsStatus odds={data.meta.odds} /></div>
+      </Drawer>
       <Drawer open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Settings">
         <SettingsPanel s={settings} set={set} data={data} names={known} />
       </Drawer>

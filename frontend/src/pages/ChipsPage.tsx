@@ -25,7 +25,7 @@ export function ChipsPage({ d, settings, set }: { d: Dashboard; settings: Settin
       <p className="max-w-3xl text-[13px] text-zinc-600">Chips are worth most in double and blank gameweeks. These suggestions use your <b>planned</b> squad.
         Set a chip week and the transfer plan builds toward it, for example lining up a strong bench for a Bench Boost.</p>
       {err && <p className="text-[13px] text-rose-600">{err}</p>}
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {chips.map(c => {
           const Icon = ICONS[c.code] ?? Sparkles
           const a = advice(c.name)
