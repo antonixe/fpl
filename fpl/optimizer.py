@@ -12,6 +12,8 @@ import numpy as np
 import pandas as pd
 import pulp
 
+from . import plansearch
+
 SQUAD_COUNT = {"GKP": 2, "DEF": 5, "MID": 5, "FWD": 3}
 XI_MIN = {"GKP": 1, "DEF": 3, "MID": 2, "FWD": 1}
 XI_MAX = {"GKP": 1, "DEF": 5, "MID": 5, "FWD": 3}
@@ -62,6 +64,13 @@ def optimise(players: pd.DataFrame, xp: pd.DataFrame, squad: list[int], sell_pri
     sell = {p: sell_price.get(p, buy[p]) for p in P}
     in0 = {p: int(p in squad) for p in P}
     W = range(len(gws))
+
+    # the quick search covers everything but Wildcards and "must have" players who still have to be bought
+    if st.wildcard_gw not in gws and set(st.locked) <= set(squad):
+        try:
+            return _quick_plan(X, pos, team, buy, sell, squad, st, gws)
+        except plansearch.NoPlan:
+            pass
 
     m = pulp.LpProblem("fpl", pulp.LpMaximize)
     B = pulp.LpVariable.dicts
@@ -137,16 +146,52 @@ def optimise(players: pd.DataFrame, xp: pd.DataFrame, squad: list[int], sell_pri
     def val(x):
         return round(x.value() or 0)
 
-    weeks = []
-    free = st.free_transfers
+    picks = []
     for w in W:
-        gw = gws[w]
         sq = [p for p in P if val(s[p][w])]
         xi = [p for p in sq if val(l[p][w])]
-        cap = next(p for p in xi if val(c[p][w]))
-        ins = [p for p in P if val(ti[p][w])]
-        outs = [p for p in P if val(to[p][w])]
-        hits = val(pt[w])
+        picks.append((sq, xi, next(p for p in xi if val(c[p][w])), val(pt[w]), bank[w].value()))
+    return dict(weeks=_describe(picks, squad, X, pos, st, gws), objective=m.objective.value(), gws=gws)
+
+
+def _quick_plan(X, pos, team, buy, sell, squad, st, gws) -> dict:
+    """The same plan from plansearch: as good to within a fraction of a point, and many times faster."""
+    P = list(X.index)
+    ix = {p: i for i, p in enumerate(P)}
+    kind = list(SQUAD_COUNT)
+    V = X.to_numpy()
+    path, objective, _ = plansearch.search(
+        V, np.array([kind.index(pos[p]) for p in P]), np.array([team[p] for p in P]),
+        np.array([buy[p] for p in P]), np.array([sell[p] for p in P]), [ix[p] for p in squad],
+        wt=st.decay ** np.arange(len(gws)),
+        bench=np.array([(1.0, 1.0) if g == st.bench_boost_gw else (BENCH_WEIGHT["GKP"], BENCH_WEIGHT["DEF"]) for g in gws]),
+        cap_extra=[2 if g == st.triple_captain_gw else 1 for g in gws], st=st,
+        can_buy=np.array([p not in st.banned for p in P]), can_sell=np.array([p not in st.locked for p in P]))
+    picks = []
+    for w, (idx, hits, bank) in enumerate(path):
+        sq = sorted(P[i] for i in idx)
+        xi = _pick_xi(sq, X[gws[w]], pos)
+        picks.append((sq, xi, max(xi, key=lambda p: X.at[p, gws[w]]), hits, bank))
+    return dict(weeks=_describe(picks, squad, X, pos, st, gws), objective=float(objective), gws=gws)
+
+
+def _pick_xi(squad, xp_col, pos) -> list[int]:
+    """Best legal XI from 15: the formation minimums first, then the best of the rest."""
+    ranked = sorted(squad, key=lambda p: -xp_col[p])
+    xi = [p for ps, n in XI_MIN.items() for p in [q for q in ranked if pos[q] == ps][:n]]
+    spare = [p for p in ranked if p not in xi and pos[p] != "GKP"]
+    return xi + spare[:11 - len(xi)]
+
+
+def _describe(picks, squad, X, pos, st, gws) -> list[dict]:
+    """Week-by-week details of a plan. picks: (squad, xi, captain, hits, bank) per week."""
+    weeks = []
+    free = st.free_transfers
+    before = set(squad)
+    for gw, (sq, xi, cap, hits, bank) in zip(gws, picks):
+        ins = sorted(set(sq) - before)
+        outs = sorted(before - set(sq))
+        before = set(sq)
         mult = 3 if gw == st.triple_captain_gw else 2
         bench = sorted([p for p in sq if p not in xi], key=lambda p: (pos[p] != "GKP", -X.at[p, gw]))
         # bench order: GK first slot is fixed by FPL; outfield by expected points
@@ -160,7 +205,7 @@ def optimise(players: pd.DataFrame, xp: pd.DataFrame, squad: list[int], sell_pri
         weeks.append(dict(
             gw=gw, transfers_in=ins, transfers_out=outs, hits=hits, free_transfers=free,
             squad=sq, xi=xi_sorted, bench=gk_b + out_b, captain=cap, vice=vice,
-            xp=pts - HIT * hits, bank=round(bank[w].value(), 1),
+            xp=pts - HIT * hits, bank=round(bank, 1),
             chip=("Wildcard" if gw == st.wildcard_gw else "Bench Boost" if gw == st.bench_boost_gw
                   else "Triple Captain" if gw == st.triple_captain_gw else None),
         ))
@@ -168,7 +213,7 @@ def optimise(players: pd.DataFrame, xp: pd.DataFrame, squad: list[int], sell_pri
             free = min(free + 1, st.max_free_transfers)
         else:
             free = min(max(free - len(ins), 0) + 1, st.max_free_transfers)
-    return dict(weeks=weeks, objective=m.objective.value(), gws=gws)
+    return weeks
 
 
 def best_xi(players: pd.DataFrame, xp_col: pd.Series, squad: list[int]):
