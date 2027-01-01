@@ -29,7 +29,7 @@ export function PlanPage({ d, settings, onSelect }: { d: Dashboard; settings: Se
   const save = () => { try { savePlan(d); setSaved(true); setSaveError(false) } catch { setSaveError(true) } }
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
       <div className="space-y-5">
         {/* Transfers */}
         <Card title={<span className="flex items-center gap-2"><TrendingUp className="size-4 text-emerald-600" />Transfers</span>}
@@ -50,19 +50,19 @@ export function PlanPage({ d, settings, onSelect }: { d: Dashboard; settings: Se
                 const o = P(m.out), i = P(m.in)
                 const conf = robust ? Math.max(count(robust.ins, m.in), count(robust.outs, m.out)) : null
                 return (
-                  <div key={m.in} className="grid grid-cols-[1fr_auto_1fr_auto] items-center gap-3 rounded-xl border border-zinc-100 bg-zinc-50/60 p-3">
-                    <button onClick={() => onSelect(o)} className="flex min-w-0 items-center gap-3 text-left">
+                  <div key={m.in} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] border-zinc-100 bg-zinc-50/60 p-3">
+                    <button onClick={() => onSelect(o)} className="col-start-1 row-start-1 flex min-w-0 items-center gap-3 text-left max-sm:min-h-11 sm:col-auto sm:row-auto">
                       <Shirt p={o} size={34} />
                       <div className="min-w-0"><div className="truncate font-medium text-rose-700">{o.name}</div>
-                        <div className="text-[12px] text-zinc-500">sell {money(m.sell)} · {f1(o.xp_total)} xP</div></div>
+                        <div className="truncate text-[12px] text-zinc-500"><span className="sm:hidden">Out · </span>sell {money(m.sell)} · {f1(o.xp_total)} xP</div></div>
                     </button>
-                    <ArrowRight className="size-4 text-zinc-400" />
-                    <button onClick={() => onSelect(i)} className="flex min-w-0 items-center gap-3 text-left">
+                    <ArrowRight className="hidden size-4 text-zinc-400 sm:block" />
+                    <button onClick={() => onSelect(i)} className="col-start-1 row-start-2 flex min-w-0 items-center gap-3 text-left max-sm:min-h-11 sm:col-auto sm:row-auto">
                       <Shirt p={i} size={34} />
                       <div className="min-w-0"><div className="truncate font-medium text-emerald-700">{i.name}</div>
-                        <div className="truncate text-[12px] text-zinc-500">{money(m.buy)} · next {oppText(i.fixtures[String(gw)])}</div></div>
+                        <div className="truncate text-[12px] text-zinc-500"><span className="sm:hidden">In · </span>{money(m.buy)} · next {oppText(i.fixtures[String(gw)])}</div></div>
                     </button>
-                    <div className="flex flex-col items-end gap-1">
+                    <div className="col-start-2 row-span-2 row-start-1 flex flex-col items-end gap-1 sm:col-auto sm:row-auto">
                       <Badge tone={m.gain >= 0 ? 'green' : 'amber'}>{signed(m.gain)} xP</Badge>
                       {conf !== null && robust && (
                         <Badge tone={conf >= 6 ? 'green' : conf >= 4 ? 'amber' : 'red'}>{conf}/{robust.runs} runs</Badge>)}
@@ -80,9 +80,9 @@ export function PlanPage({ d, settings, onSelect }: { d: Dashboard; settings: Se
         </Card>
 
         {/* Pitch */}
-        <Card title={`Best XI for GW${gw}`} subtitle={`Projected ${f1(w0.xp)} points · click a player for details`} padded={false}
+        <Card title={`Best XI for GW${gw}`} subtitle={`Projected ${f1(w0.xp)} points · select a player for details`} padded={false}
           action={<Badge tone="violet"><Crown className="size-3" />{P(cap.id)?.name}</Badge>}>
-          <div className="p-3 pt-3"><Pitch xi={w0.xi} bench={w0.bench} players={d.players} gw={gw} captain={cap.id} vice={vice?.id ?? w0.vice} onSelect={onSelect} /></div>
+          <div className="p-2 pt-3 sm:p-3"><Pitch xi={w0.xi} bench={w0.bench} players={d.players} gw={gw} captain={cap.id} vice={vice?.id ?? w0.vice} onSelect={onSelect} /></div>
         </Card>
       </div>
 
@@ -93,7 +93,7 @@ export function PlanPage({ d, settings, onSelect }: { d: Dashboard; settings: Se
           <div className="flex items-center gap-4">
             <Ring value={cap.haul_pct / 100} size={76} label={<span className="text-center leading-tight">{Math.round(cap.haul_pct)}%<br /><span className="text-[9px] font-normal text-zinc-500">10+ pts</span></span>} />
             <div className="min-w-0">
-              <button onClick={() => onSelect(P(cap.id))} className="text-xl font-semibold tracking-tight hover:underline">{cap.player}</button>
+              <button onClick={() => onSelect(P(cap.id))} className="text-left text-xl font-semibold tracking-tight hover:underline max-lg:min-h-10">{cap.player}</button>
               <div className="mt-1 flex flex-wrap gap-1.5">
                 <Badge tone="violet">{f1(cap.xp)} xP</Badge><Badge>{f1(cap.owned_pct)}% owned</Badge>
                 {P(cap.id)?.anytime != null && <Badge tone="blue">{Math.round((P(cap.id).anytime ?? 0) * 100)}% to score</Badge>}
@@ -105,15 +105,15 @@ export function PlanPage({ d, settings, onSelect }: { d: Dashboard; settings: Se
             <p className="mt-3 rounded-lg bg-violet-50 px-3 py-2 text-[12px] text-violet-900">{safe.player} has slightly higher expected points ({f1(safe.xp)}), but in {settings.risk} mode {cap.player}'s upside at lower ownership is worth more for your rank.</p>)}
           <div className="mt-4 divide-y divide-zinc-100">
             {d.captain.slice(0, 5).map((c, idx) => (
-              <div key={c.id} className="grid grid-cols-[18px_1fr_54px_54px_54px] items-center gap-2 py-1.5 text-[13px]">
+              <div key={c.id} className="grid grid-cols-[16px_minmax(0,1fr)_40px_40px_44px] items-center gap-2 py-1.5 text-[13px] max-lg:py-0 sm:grid-cols-[18px_minmax(0,1fr)_54px_54px_54px]">
                 <span className="text-zinc-400 tabular">{idx + 1}</span>
-                <button onClick={() => onSelect(P(c.id))} className="truncate text-left font-medium hover:underline">{c.player}</button>
+                <button onClick={() => onSelect(P(c.id))} className="truncate text-left font-medium hover:underline max-lg:min-h-11">{c.player}</button>
                 <span className="text-right tabular">{f1(c.xp)}</span>
                 <span className="text-right tabular text-zinc-500">{Math.round(c.haul_pct)}%</span>
                 <span className="text-right tabular text-zinc-500">{Math.round(c.owned_pct)}%</span>
               </div>
             ))}
-            <div className="grid grid-cols-[18px_1fr_54px_54px_54px] gap-2 pt-1.5 text-[11px] text-zinc-400">
+            <div className="grid grid-cols-[16px_minmax(0,1fr)_40px_40px_44px] gap-2 pt-1.5 sm:grid-cols-[18px_minmax(0,1fr)_54px_54px_54px] text-[11px] text-zinc-400">
               <span /><span /><span className="text-right">xP</span><span className="text-right">haul</span><span className="text-right">owned</span>
             </div>
           </div>
@@ -125,7 +125,7 @@ export function PlanPage({ d, settings, onSelect }: { d: Dashboard; settings: Se
           {d.chips.length === 0 ? <p className="text-[13px] text-zinc-500">No Triple Captain or Bench Boost to time in this window.</p> : (
             <div className="space-y-2">
               {d.chips.map(c => (
-                <div key={c.chip} className="flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2.5 ring-1 ring-inset ring-zinc-100">
+                <div key={c.chip} className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 px-3 py-2.5 ring-1 ring-inset ring-zinc-100">
                   <div>
                     <div className="text-[13px] font-medium">{c.chip}</div>
                     <div className="text-[12px] text-zinc-500">{c.player_id ? `${P(c.player_id)?.name} · ` : ''}{f1(c.value)} xP{c.expires ? ` · expires GW${c.expires}` : ''}</div>

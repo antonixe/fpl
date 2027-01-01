@@ -14,15 +14,21 @@ export function Drawer({ open, onClose, title, children, width = 'max-w-md' }: {
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
   }, [onClose])
+  // keep the page behind from scrolling while a panel is open
+  useEffect(() => {
+    if (!open) return
+    document.documentElement.style.overflow = 'hidden'
+    return () => { document.documentElement.style.overflow = '' }
+  }, [open])
   return (
-    <div className={clsx('fixed inset-0 z-50 transition', open ? 'pointer-events-auto' : 'pointer-events-none')} aria-hidden={!open}>
+    <div className={clsx('fixed inset-0 z-50 overflow-hidden transition', open ? 'pointer-events-auto' : 'pointer-events-none')} inert={!open}>
       <div onClick={onClose} className={clsx('absolute inset-0 bg-zinc-900/30 backdrop-blur-[2px] transition-opacity', open ? 'opacity-100' : 'opacity-0')} />
-      <aside className={clsx('absolute right-0 top-0 flex h-full w-full flex-col bg-white shadow-2xl transition-transform duration-300', width, open ? 'translate-x-0' : 'translate-x-full')}>
-        <header className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
+      <aside className={clsx('absolute right-0 top-0 flex h-full w-full flex-col bg-white transition-transform duration-300', width, open ? 'translate-x-0 shadow-2xl' : 'translate-x-full')}>
+        <header className="flex items-center justify-between border-b border-zinc-100 px-4 py-2 sm:px-5 lg:py-4">
           <h2 className="text-[15px] font-semibold">{title}</h2>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100" aria-label="Close"><X className="size-4" /></button>
+          <button onClick={onClose} className="grid place-items-center rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 max-lg:size-11" aria-label="Close"><X className="size-5 lg:size-4" /></button>
         </header>
-        <div className="flex-1 overflow-y-auto px-5 py-5">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-5 sm:px-5">{children}</div>
       </aside>
     </div>
   )
@@ -104,11 +110,11 @@ export function SettingsPanel({ s, set, data, names }: {
         {s.locked.length + s.banned.length === 0 && <p className="text-[13px] text-zinc-500">Open any player and use <b>Must have</b> or <b>Never buy</b>.</p>}
         <div className="flex flex-wrap gap-1.5">
           {s.locked.map(id => (
-            <button key={id} onClick={() => set({ locked: s.locked.filter(x => x !== id) })}>
+            <button key={id} className="max-lg:min-h-11" onClick={() => set({ locked: s.locked.filter(x => x !== id) })}>
               <Badge tone="green"><Lock className="size-3" />{names[String(id)]?.name ?? `#${id}`}<X className="size-3" /></Badge>
             </button>))}
           {s.banned.map(id => (
-            <button key={id} onClick={() => set({ banned: s.banned.filter(x => x !== id) })}>
+            <button key={id} className="max-lg:min-h-11" onClick={() => set({ banned: s.banned.filter(x => x !== id) })}>
               <Badge tone="red"><Ban className="size-3" />{names[String(id)]?.name ?? `#${id}`}<X className="size-3" /></Badge>
             </button>))}
         </div>
@@ -150,14 +156,14 @@ function MadeTransfers({ s, set, data }: { s: Settings; set: (p: Partial<Setting
           {s.made.map(([o, i], k) => (
             <li key={k} className="flex items-center justify-between rounded-lg bg-zinc-50 px-3 py-2 text-[13px] ring-1 ring-inset ring-zinc-100">
               <span><span className="text-rose-700">{byId.get(o)?.name ?? `#${o}`}</span> <ArrowRight className="inline size-3 text-zinc-400" /> <span className="text-emerald-700">{byId.get(i)?.name ?? `#${i}`}</span></span>
-              <button onClick={() => set({ made: s.made.filter((_, x) => x !== k), free_transfers: null, bank: null })} className="rounded p-1 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700" aria-label="Remove"><X className="size-3.5" /></button>
+              <button onClick={() => set({ made: s.made.filter((_, x) => x !== k), free_transfers: null, bank: null })} className="grid place-items-center rounded p-1 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700 max-lg:-my-2 max-lg:-mr-2 max-lg:size-11" aria-label="Remove"><X className="size-3.5" /></button>
             </li>
           ))}
         </ul>
       )}
-      <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[1fr_1fr_auto]">
         <select value={outId} onChange={e => { setOutId(e.target.value ? Number(e.target.value) : ''); setInText('') }}
-          className="min-w-0 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-[13px]">
+          className="col-span-2 min-w-0 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-[13px] sm:col-span-1">
           <option value="">Player out…</option>
           {squad.map(c => <option key={c.id} value={c.id}>{c.pos} · {c.name}</option>)}
         </select>
@@ -192,7 +198,7 @@ export function PlayerSheet({ p, gws, settings, set, inSquad }: {
       </div>
       {p.flag && <div className="rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-900 ring-1 ring-amber-200">⚠ {p.flag}</div>}
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {[
           ['xP next GW', f2(p.xp_next)], [`xP next ${gws.length}`, f1(p.xp_total)], ['Season pts', String(p.points)],
           ['Start chance', pct(p.p_start)], ['xG / 90', f2(p.xg90)], ['xA / 90', f2(p.xa90)],

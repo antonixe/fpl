@@ -16,7 +16,7 @@ export function MethodPage() {
   return (
     <div className="space-y-5">
       <p className="max-w-3xl text-[14px] text-zinc-600">Last week's points are mostly noise: a striker with 0.6 xG blanks about half the time. So this tool predicts the <b>process</b> (chances, minutes, opponent, the market's view) and plans over several weeks.</p>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {steps.map((s, i) => (
           <Card key={s.title}>
             <div className="flex gap-4">
