@@ -95,9 +95,9 @@ def element_summaries(pids, ttl: int = 6 * 3600, workers: int = 8, progress=None
     is unchanged, however old it is (up to MAX_SUMMARY_AGE). Only players whose
     data moved are downloaded, and a Refresh between matches costs none.
 
-    patch(pid, cached_summary) -> summary | None may bring a stale cached history up
-    to date without downloading (e.g. from the gameweek "live" data); None means
-    download it after all.
+    patch(pid, cached_summary | None) -> summary | None may bring a stale cached history
+    up to date, or build a missing one, without downloading it (e.g. from the gameweek
+    "live" data); None means download it after all.
     """
     pids = list(pids)
     out = {}
@@ -122,9 +122,9 @@ def element_summaries(pids, ttl: int = 6 * 3600, workers: int = 8, progress=None
             if fresh_enough(pid):
                 return pid, element_summary(pid, 10**9), True
             cp = _cache_path(f"element-summary/{pid}/")
-            if patch is not None and cp.exists():
+            if patch is not None:
                 try:
-                    patched = patch(pid, json.loads(cp.read_text(encoding="utf-8")))
+                    patched = patch(pid, json.loads(cp.read_text(encoding="utf-8")) if cp.exists() else None)
                 except Exception:
                     patched = None
                 if patched is not None:

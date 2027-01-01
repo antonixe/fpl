@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import pandas as pd
@@ -58,9 +59,10 @@ _FLOAT_TOTALS = ("expected_goals", "expected_assists")
 
 def _live_patcher(elements: list, fixtures: list, ttl: int):
     """Bring a cached player history up to date from the gameweek 'live' data (one request per GW)
-    instead of downloading each player's history again.
+    instead of downloading each player's history again. With nothing cached (a new server), the
+    whole history is built the same way: about 20 requests rather than one per player.
 
-    Only used when it is clearly safe: same club as before, one match per missing gameweek, and
+    Only used when it is clearly safe: same club throughout, one match per missing gameweek, and
     the patched history must add up to FPL's season totals exactly (so stat corrections, double
     gameweeks and transfers fall back to a normal download).
     """
@@ -74,23 +76,35 @@ def _live_patcher(elements: list, fixtures: list, ttl: int):
     live: dict[int, dict] = {}
     lock = threading.Lock()
 
+    def load_gw(gw: int):
+        live[gw] = {e["id"]: e for e in api.event_live(gw, ttl or 1800)["elements"]}
+
     def live_gw(gw: int) -> dict:
         with lock:
             if gw not in live:
-                live[gw] = {e["id"]: e for e in api.event_live(gw, ttl or 1800)["elements"]}
+                load_gw(gw)
             return live[gw]
 
-    def patch(pid: int, cached: dict):
-        e, hist = el.get(pid), cached.get("history") or []
-        if not e or not hist:
+    def load_all():
+        with lock:
+            todo = {f["event"] for f in finished} - set(live)
+            with ThreadPoolExecutor(max_workers=8) as ex:
+                list(ex.map(load_gw, todo))
+
+    def patch(pid: int, cached: dict | None):
+        e, hist = el.get(pid), (cached or {}).get("history") or []
+        if not e or (cached is not None and not hist):
             return None
-        last = hist[-1]
-        lf = fx_by_id.get(last["fixture"])
-        if not lf or (lf["team_h"] if last["was_home"] else lf["team_a"]) != e["team"]:
-            return None  # changed club since the cached history
+        if not hist:
+            load_all()
+        else:
+            last = hist[-1]
+            lf = fx_by_id.get(last["fixture"])
+            if not lf or (lf["team_h"] if last["was_home"] else lf["team_a"]) != e["team"]:
+                return None  # changed club since the cached history
         have = {h["fixture"] for h in hist}
         missing = [f for f in finished if e["team"] in (f["team_h"], f["team_a"])
-                   and f["id"] not in have and f["event"] > last["round"]]
+                   and f["id"] not in have and (not hist or f["event"] > last["round"])]
         if not missing:
             return None
         rows = []
@@ -98,8 +112,8 @@ def _live_patcher(elements: list, fixtures: list, ttl: int):
             if per_team_gw[(e["team"], f["event"])] != 1:
                 return None  # double gameweek: live stats are combined across matches
             le = live_gw(f["event"]).get(pid)
-            if le is None:
-                return None
+            if le is None or [x["fixture"] for x in le.get("explain", [])] != [f["id"]]:
+                return None  # wasn't registered for this match (new signing, or at another club)
             home = f["team_h"] == e["team"]
             row = {k: v for k, v in le["stats"].items() if k not in _LIVE_EXTRA}
             row.update(element=pid, fixture=f["id"], opponent_team=f["team_a"] if home else f["team_h"],
@@ -113,7 +127,7 @@ def _live_patcher(elements: list, fixtures: list, ttl: int):
         for k in _FLOAT_TOTALS:
             if k in e and abs(sum(float(h.get(k) or 0) for h in new) - float(e[k] or 0)) > 0.05:
                 return None
-        return {**cached, "history": new}
+        return {**(cached or {}), "history": new}
 
     return patch
 

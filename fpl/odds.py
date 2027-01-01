@@ -17,9 +17,11 @@ import json
 import math
 import os
 import re
+import threading
 import time
 import tomllib
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pandas as pd
@@ -32,6 +34,7 @@ BASE = "https://api.the-odds-api.com/v4/"
 SPORT = "soccer_epl"
 CACHE_DIR = DATA_DIR / ".cache" / "odds"
 QUOTA_FILE = CACHE_DIR / "quota.json"
+_quota_lock = threading.Lock()
 
 TEAM_ALIASES = {
     "brighton and hove albion": "Brighton", "manchester city": "Man City", "manchester united": "Man Utd",
@@ -91,8 +94,11 @@ def _get(path: str, params: dict, ttl: int):
         raise OddsError("Couldn't reach The Odds API (network problem). Using the model without odds.")
     rem, used = r.headers.get("x-requests-remaining"), r.headers.get("x-requests-used")
     if rem is not None:
-        QUOTA_FILE.write_text(json.dumps({"remaining": int(float(rem)), "used": int(float(used or 0)),
-                                          "checked": time.strftime("%Y-%m-%d %H:%M")}))
+        now = {"remaining": int(float(rem)), "used": int(float(used or 0)), "checked": time.strftime("%Y-%m-%d %H:%M")}
+        with _quota_lock:  # answers to parallel requests can arrive out of order: keep the lowest count
+            old = quota()
+            if old.get("checked") != now["checked"] or now["remaining"] < old["remaining"]:
+                QUOTA_FILE.write_text(json.dumps(now))
     if r.status_code == 401:
         raise OddsError("The Odds API rejected the key (401). Check ODDS_API_KEY.")
     if r.status_code == 429 or (rem is not None and float(rem) <= 0):
@@ -270,9 +276,14 @@ def scorer_odds(season, event_ids: dict, ttl: int = 6 * 3600) -> pd.DataFrame:
     pl = season.players.set_index("id")
     fx = season.fixtures.set_index("id")
     rows = []
-    for eid, fid in event_ids.items():
-        data = _get(f"sports/{SPORT}/events/{eid}/odds",
+
+    def prices(eid):
+        return _get(f"sports/{SPORT}/events/{eid}/odds",
                     {"regions": "uk", "markets": "player_goal_scorer_anytime", "oddsFormat": "decimal"}, ttl)
+
+    with ThreadPoolExecutor(max_workers=5) as ex:  # one request per match
+        answers = list(ex.map(prices, event_ids))
+    for fid, data in zip(event_ids.values(), answers):
         if not data or not isinstance(data, dict):
             continue
         keys = _player_lookup(pl, [fx.at[fid, "team_h"], fx.at[fid, "team_a"]])
