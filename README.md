@@ -51,6 +51,7 @@ The browser calls `/api/...` on the same domain and neither service calls the ot
 3. Follow the **Gameweek plan** page. Press **How solid?** when a transfer looks marginal.
 4. Click **Save this plan**, and compare projected with actual points on the **Review** page after the gameweek.
    Plans are saved in the browser you use, so they don't follow you to another device.
+5. Press **Share** on the plan page for a picture of your plan to send to friends. It's drawn in your browser; nothing is uploaded.
 
 ## How it works
 

@@ -30,8 +30,8 @@ function DrawnShirt({ team, size }: { team: string; size: number }) {
   )
 }
 
-function Slot({ p, gw, captain, vice, onClick, bench }: {
-  p: Player; gw: number; captain?: boolean; vice?: boolean; onClick?: (p: Player) => void; bench?: boolean
+function Slot({ p, gw, times = 2, captain, vice, onClick, bench }: {
+  p: Player; gw: number; times?: number; captain?: boolean; vice?: boolean; onClick?: (p: Player) => void; bench?: boolean
 }) {
   const xp = p.xp[String(gw)] ?? 0
   return (
@@ -46,14 +46,14 @@ function Slot({ p, gw, captain, vice, onClick, bench }: {
       <div className={clsx('w-full truncate rounded-t-md px-0.5 text-center text-[10px] font-semibold sm:px-1 sm:text-[11px]', bench ? 'bg-zinc-800 text-white' : 'bg-white text-zinc-900')}>{p.name}</div>
       <div className="-mt-0.5 flex w-full items-center justify-between rounded-b-md bg-zinc-900/85 px-1 text-[10px] text-white sm:px-1.5">
         <span className="truncate opacity-80">{oppText(p.fixtures[String(gw)]).replace(/ \((H|A)\)/g, (_m, h) => (h === 'H' ? '' : ' (a)'))}</span>
-        <span className="tabular font-semibold">{(captain ? xp * 2 : xp).toFixed(1)}</span>
+        <span className="tabular font-semibold">{(captain ? xp * times : xp).toFixed(1)}</span>
       </div>
     </button>
   )
 }
 
-export function Pitch({ xi, bench, players, gw, captain, vice, onSelect }: {
-  xi: number[]; bench: number[]; players: Record<string, Player>; gw: number; captain: number; vice: number
+export function Pitch({ xi, bench, players, gw, times, captain, vice, onSelect }: {
+  xi: number[]; bench: number[]; players: Record<string, Player>; gw: number; times?: number; captain: number; vice: number
   onSelect?: (p: Player) => void
 }) {
   const get = (id: number) => players[String(id)]
@@ -67,7 +67,7 @@ export function Pitch({ xi, bench, players, gw, captain, vice, onSelect }: {
         <div className="relative flex flex-col gap-4">
           {rows.map((row, i) => (
             <div key={i} className="flex justify-center gap-1 sm:gap-3">
-              {row.map(p => <Slot key={p.id} p={p} gw={gw} captain={p.id === captain} vice={p.id === vice} onClick={onSelect} />)}
+              {row.map(p => <Slot key={p.id} p={p} gw={gw} times={times} captain={p.id === captain} vice={p.id === vice} onClick={onSelect} />)}
             </div>
           ))}
         </div>

@@ -1,4 +1,4 @@
-import type { Opp } from './api'
+import type { Dashboard, Opp } from './api'
 
 export const f1 = (n: number | null | undefined) => (n == null ? '—' : n.toFixed(1))
 export const f2 = (n: number | null | undefined) => (n == null ? '—' : n.toFixed(2))
@@ -9,6 +9,17 @@ export const int = (n: number | null | undefined) => (n == null ? '—' : n.toLo
 
 export const oppText = (opps: Opp[] | undefined) =>
   !opps || opps.length === 0 ? 'Blank' : opps.map(o => `${o.opp} (${o.home ? 'H' : 'A'})`).join(', ')
+
+/** How many times the captain's points count this week. */
+export const captainTimes = (d: Dashboard) => (d.plan.weeks[0].chip === 'Triple Captain' ? 3 : 2)
+
+/** This week's projected points with the recommended captain, who can differ from the top scorer the planner assumes. */
+export function weekPoints(d: Dashboard) {
+  const w = d.plan.weeks[0]
+  const xp = (id: number) => d.players[String(id)]?.xp[String(d.meta.next_gw)] ?? 0
+  const sum = (ids: number[]) => ids.reduce((t, id) => t + xp(id), 0)
+  return sum(w.xi) + (captainTimes(d) - 1) * xp(d.captain[0].id) + (w.chip === 'Bench Boost' ? sum(w.bench) : 0) - 4 * w.hits
+}
 
 export function timeUntil(iso: string | null) {
   if (!iso) return ''
