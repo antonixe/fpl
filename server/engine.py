@@ -221,7 +221,8 @@ class Engine:
         plan = self._cached("plan", entry_id, st, lambda: optimise(P, XP, mgr.squad, mgr.sell_price, ps))
         hold = self._cached("hold", entry_id, st, lambda: optimise(
             P, XP, mgr.squad, mgr.sell_price,
-            PlanSettings(**{**ps.__dict__, "max_transfers_per_week": 0, "wildcard_gw": None})))
+            # nothing can be bought here, so "must have" players who aren't owned don't apply
+            PlanSettings(**{**ps.__dict__, "max_transfers_per_week": 0, "wildcard_gw": None, "locked": []})))
         w0 = plan["weeks"][0]
         risk = advice.RISK_MODES.get(st.risk, 0.08)
         cap = advice.captain_table(P, pr["fixtures"], s.scoring, s.next_gw, w0["xi"], risk)
