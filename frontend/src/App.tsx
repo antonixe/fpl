@@ -1,10 +1,11 @@
 import clsx from 'clsx'
 import {
   ArrowLeftRight, BookOpen, CalendarDays, Clock, LayoutDashboard, LineChart, Loader2, LogOut, Menu, RefreshCw,
-  Settings2, Shirt as ShirtIcon, Sparkles, Trophy, Users,
+  Settings2, Share2, Shirt as ShirtIcon, Sparkles, Trophy, Users,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Drawer, PlayerSheet, SettingsPanel } from './components/Panels'
+import { ShareSheet } from './components/ShareSheet'
 import { Button, ErrorBox, Spinner } from './components/ui'
 import { api, DEFAULT_SETTINGS, type Dashboard, type Player, type Settings } from './lib/api'
 import { deadlineText, int, money, timeUntil } from './lib/format'
@@ -146,6 +147,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
   const [selected, setSelected] = useState<Player | null>(null)
   const [known, setKnown] = useState<Record<string, Player>>({})
   const [, tick] = useState(0)
@@ -198,6 +200,7 @@ export default function App() {
     const n = { ...k }; for (const p of ps) if (!n[String(p.id)]) n[String(p.id)] = p; return n
   }), [])
   const closeMore = useCallback(() => setMoreOpen(false), [])
+  const closeShare = useCallback(() => setShareOpen(false), [])
   const select = useCallback((p: Player) => setSelected(p), [])
   const sel = useMemo(() => (selected ? (data?.players[String(selected.id)] ?? selected) : null), [selected, data])
 
@@ -271,8 +274,15 @@ export default function App() {
           {/* stats (phones, tablets): scroll away with the page, to leave room for it */}
           <HeaderStats m={m} made={committed.made.length} className="mb-5 flex w-full lg:hidden" />
           <div className="mb-4 flex items-end justify-between gap-3 lg:mb-5">
-            <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
-            {page === 'plan' && <span className="text-[12px] text-zinc-500">{settings.risk} · {settings.horizon}-week plan</span>}
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+              {page === 'plan' && <span className="text-[12px] text-zinc-500 sm:hidden">{settings.risk} · {settings.horizon}-week plan</span>}
+            </div>
+            {page === 'plan' && (
+              <div className="flex items-center gap-3">
+                <span className="text-[12px] text-zinc-500 max-sm:hidden">{settings.risk} · {settings.horizon}-week plan</span>
+                <Button variant="secondary" onClick={() => setShareOpen(true)} disabled={loading}><Share2 className="size-4" />Share</Button>
+              </div>)}
           </div>
           {error && <div className="mb-5"><ErrorBox message={error} onRetry={load} /></div>}
           <div className={clsx('transition-opacity', loading && 'opacity-60')}>
@@ -316,6 +326,9 @@ export default function App() {
       </Drawer>
       <Drawer open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Settings">
         <SettingsPanel s={settings} set={set} data={data} names={known} />
+      </Drawer>
+      <Drawer open={shareOpen} onClose={closeShare} title="Share my plan">
+        {shareOpen && <ShareSheet d={data} made={committed.made} />}
       </Drawer>
       <Drawer open={!!sel} onClose={() => setSelected(null)} title="Player" width="max-w-lg">
         {sel && <PlayerSheet p={sel} gws={data.meta.gws} settings={settings} set={set} inSquad={m.squad.includes(sel.id)} />}

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Pitch, Shirt } from '../components/Pitch'
 import { Badge, Button, Card, Ring } from '../components/ui'
 import { api, type Dashboard, type Player, type Robust, type Settings } from '../lib/api'
-import { f1, money, oppText, signed } from '../lib/format'
+import { captainTimes, f1, money, oppText, signed, weekPoints } from '../lib/format'
 import { savePlan } from '../lib/plans'
 
 export function PlanPage({ d, settings, onSelect }: { d: Dashboard; settings: Settings; onSelect: (p: Player) => void }) {
@@ -80,9 +80,9 @@ export function PlanPage({ d, settings, onSelect }: { d: Dashboard; settings: Se
         </Card>
 
         {/* Pitch */}
-        <Card title={`Best XI for GW${gw}`} subtitle={`Projected ${f1(w0.xp)} points · select a player for details`} padded={false}
+        <Card title={`Best XI for GW${gw}`} subtitle={`Projected ${f1(weekPoints(d))} points · select a player for details`} padded={false}
           action={<Badge tone="violet"><Crown className="size-3" />{P(cap.id)?.name}</Badge>}>
-          <div className="p-2 pt-3 sm:p-3"><Pitch xi={w0.xi} bench={w0.bench} players={d.players} gw={gw} captain={cap.id} vice={vice?.id ?? w0.vice} onSelect={onSelect} /></div>
+          <div className="p-2 pt-3 sm:p-3"><Pitch xi={w0.xi} bench={w0.bench} players={d.players} gw={gw} times={captainTimes(d)} captain={cap.id} vice={vice?.id ?? w0.vice} onSelect={onSelect} /></div>
         </Card>
       </div>
 
