@@ -223,7 +223,7 @@ with st.spinner("Optimising your transfers over the next few gameweeks…"):
     try:
         plan = run_plan(P, XP, cache_key, squad_t, sell_t, settings)
         hold = run_plan(P, XP, cache_key, squad_t, sell_t, {**settings, "max_transfers_per_week": 0,
-                                                             "wildcard_gw": None})
+                                                             "wildcard_gw": None, "locked": []})
     except RuntimeError as e:
         st.error(f"{e}. Try removing some 'must have' players or raising the hit limit.")
         st.stop()

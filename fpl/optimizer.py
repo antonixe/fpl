@@ -65,12 +65,10 @@ def optimise(players: pd.DataFrame, xp: pd.DataFrame, squad: list[int], sell_pri
     in0 = {p: int(p in squad) for p in P}
     W = range(len(gws))
 
-    # the quick search covers everything but "must have" players who still have to be bought without a Wildcard
-    if st.wildcard_gw == gws[0] or set(st.locked) <= set(squad):
-        try:
-            return _quick_plan(X, pos, team, buy, sell, squad, st, gws)
-        except plansearch.NoPlan:
-            pass
+    try:
+        return _quick_plan(X, pos, team, buy, sell, squad, st, gws)
+    except plansearch.NoPlan:
+        pass  # the full optimiser has the last word on whether there is a legal plan
 
     m = pulp.LpProblem("fpl", pulp.LpMaximize)
     B = pulp.LpVariable.dicts

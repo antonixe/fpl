@@ -16,7 +16,7 @@ disagree on is solved exactly.
 """
 from __future__ import annotations
 
-from itertools import combinations
+from itertools import combinations, product
 
 import numpy as np
 import scipy.sparse as sp
@@ -216,6 +216,8 @@ def _beam(prices, X, pos, team, buy, sell, squad, wt, bench, cap_extra, st, can_
     by_pos = [np.flatnonzero((pos == k) & can_buy) for k in range(4)]
     combo = {k: np.array(list(combinations(range(TOP_SWAPS[k][0]), k))) for k in TOP_SWAPS}
 
+    needed = np.setdiff1d(np.flatnonzero(~can_sell), squad)           # "must have" players to buy in the first week
+
     start = np.array(sorted(squad, key=lambda p: pos[p]))
     # a state: (upper bound, points so far, squad, bank, free transfers, hits left, path)
     beam = [(0.0, 0.0, start, st.bank, st.free_transfers, st.max_hits_total, ())]
@@ -261,27 +263,41 @@ def _beam(prices, X, pos, team, buy, sell, squad, wt, bench, cap_extra, st, can_
             hold_later = pi[sq].sum() + mu * bank
             club = np.bincount(team[sq], minlength=team.max() + 1)
 
-            sets = [(np.zeros((1, 0), int), np.array([now]), np.array([hold_later]))]
-            if most >= 1 and len(slot):
-                sets.append((np.arange(len(slot))[:, None], one, hold_later + later))
-            for k in combo:
-                if k > most or (w != wild and k > ft + hl):
+            must = needed if w == 0 and w != wild else []
+            sets = []
+            if not len(must):
+                sets.append((np.zeros((1, 0), int), np.array([now]), np.array([hold_later])))
+                if most >= 1 and len(slot):
+                    sets.append((np.arange(len(slot))[:, None], one, hold_later + later))
+            for k in range(len(must) or 2, most + 1):
+                if w != wild and k > ft + hl:
                     continue
-                few = order[nth < TOP_SWAPS[k][1]]
-                c = combo[k]
-                if len(few) < TOP_SWAPS[k][0]:
+                free = k - len(must)                                  # transfers left to choose
+                top, each = TOP_SWAPS.get(free, (150, 12))
+                few = order[(nth < each) & ~np.isin(inn[order], must)][:top if len(must) else None]
+                c = combo[free] if free in combo else np.arange(min(top, len(few)))[:, None] if free else np.zeros((1, 0), int)
+                if len(few) < top:
                     c = c[(c < len(few)).all(1)]
-                c = few[c]
+                c = few[c] if free else c
+                if len(must):                                         # each way of fitting them in, with each choice of the rest
+                    fit = np.array(list(product(*(np.flatnonzero(inn == p) for p in must))), int).reshape(-1, len(must))
+                    c = np.hstack([np.repeat(fit, len(c), 0), np.tile(c, (len(fit), 1))])
                 ok = bank + cash[c].sum(1) >= -1e-9
                 s_, i_ = slot[c], inn[c]
                 for a, b in combinations(range(k), 2):
                     ok &= (s_[:, a] != s_[:, b]) & (i_[:, a] != i_[:, b])
+                if len(must):                                         # few ways may fit, so check clubs before choosing
+                    here = np.repeat(club[None], len(c), 0)
+                    rows = np.arange(len(c))[:, None]
+                    np.subtract.at(here, (rows, team[out[c]]), 1); np.add.at(here, (rows, team[inn[c]]), 1)
+                    ok &= here.max(1) <= 3
                 c = c[ok]
                 if not len(c):
                     continue
                 rough = (one[c] - now).sum(1) + later[c].sum(1)
-                if len(c) > exact:                                    # the rest are worked out exactly
-                    c = c[np.argpartition(-rough, exact)[:exact]]
+                some = 2000 if len(must) else exact
+                if len(c) > some:                                     # the rest are worked out exactly
+                    c = c[np.argpartition(-rough, some)[:some]]
                 V = np.repeat(v0[None], len(c), 0)
                 V[np.arange(len(c))[:, None], slot[c]] = xw[inn[c]]
                 sets.append((c, wt[w] * week_value(V, bench[w], cap_extra[w]), hold_later + later[c].sum(1)))
