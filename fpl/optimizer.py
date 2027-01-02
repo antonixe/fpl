@@ -65,8 +65,8 @@ def optimise(players: pd.DataFrame, xp: pd.DataFrame, squad: list[int], sell_pri
     in0 = {p: int(p in squad) for p in P}
     W = range(len(gws))
 
-    # the quick search covers everything but Wildcards and "must have" players who still have to be bought
-    if st.wildcard_gw not in gws and set(st.locked) <= set(squad):
+    # the quick search covers everything but "must have" players who still have to be bought without a Wildcard
+    if st.wildcard_gw == gws[0] or set(st.locked) <= set(squad):
         try:
             return _quick_plan(X, pos, team, buy, sell, squad, st, gws)
         except plansearch.NoPlan:
@@ -166,7 +166,8 @@ def _quick_plan(X, pos, team, buy, sell, squad, st, gws) -> dict:
         wt=st.decay ** np.arange(len(gws)),
         bench=np.array([(1.0, 1.0) if g == st.bench_boost_gw else (BENCH_WEIGHT["GKP"], BENCH_WEIGHT["DEF"]) for g in gws]),
         cap_extra=[2 if g == st.triple_captain_gw else 1 for g in gws], st=st,
-        can_buy=np.array([p not in st.banned for p in P]), can_sell=np.array([p not in st.locked for p in P]))
+        can_buy=np.array([p not in st.banned for p in P]), can_sell=np.array([p not in st.locked for p in P]),
+        wild=gws.index(st.wildcard_gw) if st.wildcard_gw in gws else None)
     picks = []
     for w, (idx, hits, bank) in enumerate(path):
         sq = sorted(P[i] for i in idx)
