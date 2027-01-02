@@ -40,7 +40,7 @@ The browser calls `/api/...` on the same domain and neither service calls the ot
 
 - Add `ODDS_API_KEY` under the project's environment variables to use bookmaker odds.
 - Functions can only write to a temporary folder (see `fpl/paths.py`), so caches start empty on each new instance.
-  Each new instance that uses odds spends about 12 Odds API credits.
+  Instances share the odds they fetch through Vercel's Runtime Cache, so a new one normally costs no credits.
 - To run both services together locally: `cd frontend && npm install && cd ..`, then `vercel dev`.
 
 ## Weekly routine
@@ -85,8 +85,9 @@ You can also set the `ODDS_API_KEY` environment variable instead.
   blended 75% odds / 25% xG model. Covers roughly the next 2 gameweeks.
 - **Anytime-goalscorer odds** for the next gameweek → each player's share of their team's goals
   (60% odds / 40% model), scaled so the bookmaker margin is removed.
-- **Credits:** about 2 per match-odds refresh plus about 10 per goalscorer refresh. Results are cached for 3–6 hours,
-  so normal weekly use costs about 15–40 of the free 500 per month. Credits left are shown in the sidebar.
+- **Credits:** about 2 per match-odds refresh plus up to 10 per goalscorer refresh. Early in the week they
+  are refreshed every 1–2 days, rising to every 3–6 hours near the deadline, and less often if credits run low.
+  Even with constant visitors that is designed to fit the free 500 per month. Credits left are shown in the sidebar.
 - Turn either source off under **Bookmaker odds** in the sidebar. If the API is unreachable, the app falls back
   to cached odds, then to the model alone.
 

@@ -250,7 +250,8 @@ class Engine:
                 "deadline": ev.at[s.next_gw, "deadline_time"] if s.next_gw in ev.index else None,
                 "odds": {"used": pr["use_odds"] and om is not None and not om.empty,
                          "fixtures": 0 if om is None else len(om), "players": 0 if sc is None else len(sc),
-                         "warning": pr.get("odds_warning"), "quota": odds.quota(), "key": bool(odds.api_key())},
+                         "warning": pr.get("odds_warning"), "quota": odds.quota(), "key": bool(odds.api_key()),
+                         "updated": odds.updated()},
             },
             "manager": {
                 "entry_id": entry_id, "name": mgr.name, "team_name": mgr.team_name, "rank": mgr.overall_rank,

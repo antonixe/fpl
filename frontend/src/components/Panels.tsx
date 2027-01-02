@@ -122,9 +122,9 @@ export function SettingsPanel({ s, set, data, names }: {
 
       <Section title="Bookmaker odds">
         <Toggle checked={s.use_odds} onChange={v => set({ use_odds: v })} disabled={!data?.meta.odds.key}
-          label="Use match odds" hint="Team expected goals: 75% odds / 25% model. 2 credits per refresh, cached 3h." />
+          label="Use match odds" hint="Team expected goals: 75% odds / 25% model. 2 credits per refresh: daily, then every 3h near the deadline." />
         <Toggle checked={s.use_scorers} onChange={v => set({ use_scorers: v })} disabled={!data?.meta.odds.key || !s.use_odds}
-          label="Use goalscorer odds" hint="Player goal share for next GW: 60% odds / 40% model. ~10 credits per refresh, cached 6h." />
+          label="Use goalscorer odds" hint="Player goal share for next GW: 60% odds / 40% model. Up to 10 credits per refresh: every 2 days, then every 6h near the deadline." />
         {data?.meta.odds.quota?.remaining != null && (
           <p className="text-[12px] text-zinc-500">Credits left this month: <b className="text-zinc-800">{data.meta.odds.quota.remaining}</b></p>)}
       </Section>
