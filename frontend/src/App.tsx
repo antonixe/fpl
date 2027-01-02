@@ -69,12 +69,18 @@ function HeaderStats({ m, made, className }: { m: Dashboard['manager']; made: nu
   )
 }
 
+function ago(seconds: number) {
+  const h = (Date.now() / 1000 - seconds) / 3600
+  return h < 1 ? 'less than an hour ago' : h < 36 ? `${Math.round(h)}h ago` : `${Math.round(h / 24)} days ago`
+}
+
 function OddsStatus({ odds }: { odds: Dashboard['meta']['odds'] }) {
   if (!odds.used) return <div className="rounded-xl bg-zinc-100 p-3 text-[12px] text-zinc-600">Model only (odds off)</div>
   return (
     <div className="rounded-xl bg-emerald-50 p-3 text-[12px] text-emerald-900 ring-1 ring-emerald-100">
       <div className="font-medium">Odds active</div>
       <div className="text-emerald-800/80">{odds.fixtures} fixtures · {odds.players} scorer prices</div>
+      {odds.updated != null && <div className="text-emerald-800/80">Updated {ago(odds.updated)}</div>}
       {odds.quota?.remaining != null && <div className="text-emerald-800/80">{odds.quota.remaining} credits left</div>}
     </div>
   )
@@ -249,7 +255,7 @@ export default function App() {
 
             <div className="ml-auto flex shrink-0 items-center gap-2">
               {data.meta.deadline && <Deadline gw={data.meta.next_gw} iso={data.meta.deadline} />}
-              <Button variant="secondary" onClick={refresh} className="!px-2.5 max-lg:w-11" title="Refresh FPL data (prices, injuries). Odds refresh on their own every few hours.">
+              <Button variant="secondary" onClick={refresh} className="!px-2.5 max-lg:w-11" title="Refresh FPL data (prices, injuries). Odds refresh on their own, more often near the deadline.">
                 <RefreshCw className="size-4" /><span className="sr-only">Refresh</span>
               </Button>
               <Button onClick={() => setSettingsOpen(true)}><Settings2 className="size-4" /><span className="max-sm:sr-only">Settings</span></Button>

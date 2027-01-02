@@ -7,10 +7,12 @@ Markets aggregate injury news, team news, tactics and form better than any publi
 model, so these override (blend with) the xG model where available.
 
 Credit usage (free tier = 500/month): match odds cost 2 per refresh;
-goalscorer odds cost 1 per match. Everything is cached on disk to save credits.
+goalscorer odds cost 1 per match. To save credits, answers are kept on disk, shared
+between servers (shared.py) and refreshed more often as the deadline gets closer.
 """
 from __future__ import annotations
 
+import contextvars
 import difflib
 import hashlib
 import json
@@ -21,13 +23,16 @@ import threading
 import time
 import tomllib
 import unicodedata
+from calendar import monthrange
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 
 import numpy as np
 import pandas as pd
 import requests
 from scipy.optimize import minimize
 
+from . import shared
 from .paths import DATA_DIR, ROOT
 
 BASE = "https://api.the-odds-api.com/v4/"
@@ -35,6 +40,13 @@ SPORT = "soccer_epl"
 CACHE_DIR = DATA_DIR / ".cache" / "odds"
 QUOTA_FILE = CACHE_DIR / "quota.json"
 _quota_lock = threading.Lock()
+
+# hours to the deadline (at least), then how many hours to keep match odds and goalscorer odds
+MAX_AGE = ((72, 24, 48), (24, 12, 24), (6, 6, 12), (-math.inf, 3, 6))
+UNPRICED_AGE = 3 * 3600
+KEEP = 7 * 24 * 3600     # older answers are still useful if credits run out
+CREDITS_PER_DAY = 16     # the free 500 a month, spread evenly
+NO_CREDITS = "Odds API credits are used up for this month."
 
 TEAM_ALIASES = {
     "brighton and hove albion": "Brighton", "manchester city": "Man City", "manchester united": "Man Utd",
@@ -66,20 +78,104 @@ def api_key() -> str | None:
 
 
 def quota() -> dict:
-    if QUOTA_FILE.exists():
+    """Credits left, as of the last request made by this server or (see _sync_quota) any other."""
+    try:
         return json.loads(QUOTA_FILE.read_text())
-    return {}
+    except (OSError, ValueError):
+        return {}
 
 
-def _get(path: str, params: dict, ttl: int):
+def _save_quota(now: dict):
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    ident = path + json.dumps(params, sort_keys=True)
-    cp = CACHE_DIR / (hashlib.md5(ident.encode()).hexdigest() + ".json")
-    if ttl and cp.exists() and time.time() - cp.stat().st_mtime < ttl:
-        return json.loads(cp.read_text(encoding="utf-8"))
+    QUOTA_FILE.write_text(json.dumps(now))
+
+
+def _sync_quota():
+    """Take over the count from the other servers if theirs is more recent."""
+    theirs = shared.get("quota")
+    with _quota_lock:
+        if theirs and theirs.get("at", 0) > quota().get("at", 0):
+            _save_quota(theirs)
+
+
+def _note_quota(remaining: str, used: str | None):
+    now = {"remaining": int(float(remaining)), "used": int(float(used or 0)),
+           "checked": time.strftime("%Y-%m-%d %H:%M"), "at": time.time()}
+    with _quota_lock:  # answers to parallel requests can arrive out of order: keep the lowest count
+        old = quota()
+        if now["at"] - old.get("at", 0) > 60 or now["remaining"] < old["remaining"]:
+            _save_quota(now)
+            shared.put("quota", now, KEEP)
+
+
+def _credits_this_month() -> int | None:
+    """Credits left, or None if not known. They reset on the 1st of the month."""
+    q = quota()
+    if time.gmtime(q.get("at", 0))[:2] != time.gmtime()[:2]:
+        return None
+    return q["remaining"]
+
+
+def _max_age(season, kind: int) -> float:
+    """How old match odds (kind 0) or goalscorer odds (kind 1) may be, in seconds.
+
+    Prices matter most close to the deadline, so that is when they are refreshed most often. If credits
+    are running out faster than the month is, everything is kept for longer.
+    """
+    ev = season.events.set_index("id")
+    hours = 48.0
+    if season.next_gw in ev.index:
+        hours = (pd.Timestamp(ev.at[season.next_gw, "deadline_time"]).timestamp() - time.time()) / 3600
+    age = next(row[1 + kind] for row in MAX_AGE if hours >= row[0])
+    left = _credits_this_month()
+    if left is not None:
+        now = datetime.fromtimestamp(time.time(), timezone.utc)
+        days = monthrange(now.year, now.month)[1] - now.day + 1 - now.hour / 24
+        age *= min(max(CREDITS_PER_DAY * days / max(left, 1), 1), 4)
+    return age * 3600
+
+
+def _file(path: str, params: dict):
+    return CACHE_DIR / (hashlib.md5((path + json.dumps(params, sort_keys=True)).encode()).hexdigest() + ".json")
+
+
+def _get(path: str, params: dict, max_age: float):
+    """Fetch from The Odds API, unless this server or another one has an answer that is recent enough."""
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cp = _file(path, params)
+    name = cp.stem
+
+    def save(data, when):
+        cp.write_text(json.dumps(data), encoding="utf-8")
+        os.utime(cp, (when, when))
+
+    def recent(data, when):
+        # a match nobody has priced yet costs nothing to ask about, so look again soon
+        priced = data.get("bookmakers") if isinstance(data, dict) else data
+        return time.time() - when < (max_age if priced else min(max_age, UNPRICED_AGE))
+
+    have = None  # (answer, when it was fetched)
+    if cp.exists():
+        have = json.loads(cp.read_text(encoding="utf-8")), cp.stat().st_mtime
+    if have is None or not recent(*have):
+        theirs = shared.get(name)
+        if theirs and (have is None or theirs["at"] > have[1]):
+            have = theirs["data"], theirs["at"]
+            save(*have)
+    if have and recent(*have):
+        return have[0]
+
+    def fall_back(problem: str):
+        """Older odds are better than none."""
+        if have:
+            return have[0]
+        raise OddsError(problem)
+
     key = api_key()
     if not key:
         raise OddsError("No Odds API key configured (set ODDS_API_KEY in .streamlit/secrets.toml).")
+    if _credits_this_month() == 0:
+        return fall_back(NO_CREDITS)
     r = None
     for attempt in range(3):
         try:
@@ -89,30 +185,26 @@ def _get(path: str, params: dict, ttl: int):
             time.sleep(2 * (attempt + 1))
     if r is None:
         # never surface the request URL: it contains the API key
-        if cp.exists():
-            return json.loads(cp.read_text(encoding="utf-8"))
-        raise OddsError("Couldn't reach The Odds API (network problem). Using the model without odds.")
-    rem, used = r.headers.get("x-requests-remaining"), r.headers.get("x-requests-used")
+        return fall_back("Couldn't reach The Odds API (network problem). Using the model without odds.")
+    rem = r.headers.get("x-requests-remaining")
     if rem is not None:
-        now = {"remaining": int(float(rem)), "used": int(float(used or 0)), "checked": time.strftime("%Y-%m-%d %H:%M")}
-        with _quota_lock:  # answers to parallel requests can arrive out of order: keep the lowest count
-            old = quota()
-            if old.get("checked") != now["checked"] or now["remaining"] < old["remaining"]:
-                QUOTA_FILE.write_text(json.dumps(now))
+        _note_quota(rem, r.headers.get("x-requests-used"))
     if r.status_code == 401:
+        if rem is not None and float(rem) <= 0:
+            return fall_back(NO_CREDITS)
         raise OddsError("The Odds API rejected the key (401). Check ODDS_API_KEY.")
-    if r.status_code == 429 or (rem is not None and float(rem) <= 0):
-        if cp.exists():
-            return json.loads(cp.read_text(encoding="utf-8"))
-        raise OddsError("Odds API credits are used up for this month.")
+    if r.status_code == 429:
+        return fall_back(NO_CREDITS if rem is not None and float(rem) <= 0 else
+                         "The Odds API is busy. Using the model without odds.")
     if r.status_code == 422:
-        return []  # market not offered for this event
-    if r.status_code >= 400:
-        if cp.exists():
-            return json.loads(cp.read_text(encoding="utf-8"))
-        raise OddsError(f"The Odds API returned an error ({r.status_code}).")
-    data = r.json()
-    cp.write_text(json.dumps(data), encoding="utf-8")
+        data = []  # market not offered for this event
+    elif r.status_code >= 400:
+        return fall_back(f"The Odds API returned an error ({r.status_code}).")
+    else:
+        data = r.json()
+    now = time.time()
+    save(data, now)
+    shared.put(name, {"data": data, "at": now}, KEEP)
     return data
 
 
@@ -228,9 +320,19 @@ def implied_xg(event) -> dict | None:
     return out
 
 
-def match_xg(season, ttl: int = 3 * 3600) -> pd.DataFrame:
+MATCH_ODDS = (f"sports/{SPORT}/odds", {"regions": "uk", "markets": "h2h,totals", "oddsFormat": "decimal"})
+
+
+def updated() -> float | None:
+    """When the match odds in use were fetched."""
+    f = _file(*MATCH_ODDS)
+    return f.stat().st_mtime if f.exists() else None
+
+
+def match_xg(season) -> pd.DataFrame:
     """One row per matched upcoming fixture with odds-implied expected goals."""
-    events = _get(f"sports/{SPORT}/odds", {"regions": "uk", "markets": "h2h,totals", "oddsFormat": "decimal"}, ttl)
+    _sync_quota()
+    events = _get(*MATCH_ODDS, _max_age(season, 0))
     m = match_events(events, season)
     rows = []
     for e in events:
@@ -267,7 +369,7 @@ def _match_player(name: str, keys: dict) -> int | None:
     return None
 
 
-def scorer_odds(season, event_ids: dict, ttl: int = 6 * 3600) -> pd.DataFrame:
+def scorer_odds(season, event_ids: dict) -> pd.DataFrame:
     """Anytime-goalscorer probabilities for the given {event_id: fixture_id}.
 
     Returns rows (id, fixture, p_anytime_raw) with bookmaker margin still included;
@@ -276,13 +378,16 @@ def scorer_odds(season, event_ids: dict, ttl: int = 6 * 3600) -> pd.DataFrame:
     pl = season.players.set_index("id")
     fx = season.fixtures.set_index("id")
     rows = []
+    max_age = _max_age(season, 1)
 
     def prices(eid):
         return _get(f"sports/{SPORT}/events/{eid}/odds",
-                    {"regions": "uk", "markets": "player_goal_scorer_anytime", "oddsFormat": "decimal"}, ttl)
+                    {"regions": "uk", "markets": "player_goal_scorer_anytime", "oddsFormat": "decimal"}, max_age)
 
     with ThreadPoolExecutor(max_workers=5) as ex:  # one request per match
-        answers = list(ex.map(prices, event_ids))
+        # the shared store belongs to the request being handled, so take its context along
+        jobs = [ex.submit(contextvars.copy_context().run, prices, eid) for eid in event_ids]
+        answers = [j.result() for j in jobs]
     for fid, data in zip(event_ids.values(), answers):
         if not data or not isinstance(data, dict):
             continue

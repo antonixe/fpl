@@ -59,7 +59,7 @@ export interface Quota { remaining?: number; used?: number; checked?: string }
 export interface Dashboard {
   meta: {
     next_gw: number; gws: number[]; deadline: string | null
-    odds: { used: boolean; fixtures: number; players: number; warning: string | null; quota: Quota; key: boolean }
+    odds: { used: boolean; fixtures: number; players: number; warning: string | null; quota: Quota; key: boolean; updated: number | null }
   }
   manager: {
     entry_id: number; name: string; team_name: string; rank: number | null; points: number; last_points: number | null

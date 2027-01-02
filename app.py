@@ -123,10 +123,10 @@ with st.sidebar.expander("Bookmaker odds", expanded=False):
                    "to blend bookmaker odds into the projections.")
     use_odds = st.toggle("Use match odds", value=has_key, disabled=not has_key,
                          help="Team expected goals and clean-sheet chances come mostly from the betting market "
-                              "(75% odds / 25% model). Costs 2 credits per refresh; cached for 3 hours.")
+                              "(75% odds / 25% model). Costs 2 credits per refresh: daily, then more often near the deadline.")
     use_scorers = st.toggle("Use goalscorer odds (next GW)", value=has_key, disabled=not (has_key and use_odds),
                             help="Each player's share of their team's goals comes partly from anytime-scorer "
-                                 "odds (60% odds / 40% model). Costs about 1 credit per match; cached for 6 hours.")
+                                 "odds (60% odds / 40% model). Costs about 1 credit per match, refreshed more often near the deadline.")
     q = odds.quota()
     if q:
         st.caption(f"Odds API credits left this month: **{q['remaining']}** (checked {q['checked']})")
